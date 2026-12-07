@@ -305,6 +305,25 @@ token and no OIDC that previously started open will now refuse to start. The sta
 the fix: set `MCP_SSE_AUTHORIZATION` (generate with `openssl rand -hex 32`), or
 `AUTH_PROVIDER=oidc`, or `MCP_ALLOW_UNAUTHENTICATED=true` to keep the old open behavior.
 
+### Read-only mode (`MCP_READ_ONLY`)
+
+Set `MCP_READ_ONLY=true` (the exact string `true`; `1`, `yes` and `TRUE` do not enable it) to
+expose only tools that cannot change budget data. At startup `ActualToolsManager.initialize()`
+registers just the tools named in the `READ_ONLY_TOOLS` set in `src/lib/readOnlyTools.ts`; every
+other tool is never registered, so it is absent from `tools/list` and `tools/call` returns
+"Tool not found".
+
+Why an explicit allowlist instead of a name heuristic (such as "skip anything containing
+`create`"): a new write tool with an unexpected name would be exposed by accident under a
+denylist, whereas under an allowlist it stays hidden until someone adds it on purpose. Unit tests
+(`tests/unit/read_only_mode.test.js`) assert that every allowlisted name exists, that no
+registered name contains a write keyword, and that the mode needs the exact string `true`.
+
+The allowlist includes the lookup, search and summary tools, the six `actual_analytics_*` tools,
+`actual_query_run` (which already rejects write statements), and `actual_budgets_switch` and the
+session tools, which change which budget a session reads, not any budget data. Read-only mode
+limits what tools exist; it is not a substitute for authentication (see above).
+
 ---
 
 ## 🔒 Secure Coding Practices

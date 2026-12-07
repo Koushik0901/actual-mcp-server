@@ -139,7 +139,7 @@
 
 ### Tool Definitions
 
-71 tools organized by category:
+77 tools organized by category:
 
 ```
 src/tools/
@@ -205,6 +205,12 @@ src/tools/
 ├── tags_delete.ts
 ├── notes_get.ts                        # Notes (2 tools)
 ├── notes_update.ts
+├── analytics_spending_trend.ts         # Analytics (6 read-only tools)
+├── analytics_compare_periods.ts
+├── analytics_card_forecast.ts
+├── analytics_recurring_charges.ts
+├── analytics_net_worth.ts
+├── analytics_household_split.ts
 ├── query_run.ts                        # Advanced ActualQL queries
 ├── bank_sync.ts                        # Bank synchronization
 └── index.ts                            # Tool exports
@@ -335,7 +341,7 @@ actual-mcp-server/
 │   │   ├── setup.ts              # OIDC/JWKS factory (AUTH_PROVIDER=oidc)
 │   │   └── budget-acl.ts         # Per-user budget ACL (email/sub/group)
 │   │
-│   ├── tools/                    # MCP tool definitions (71 tools + index.ts)
+│   ├── tools/                    # MCP tool definitions (77 tools + index.ts)
 │   │   ├── server_info.ts        # Server info (1 tool)
 │   │   ├── session_*.ts          # Session management (2 tools)
 │   │   ├── accounts_*.ts         # Accounts (7 tools)
@@ -349,6 +355,7 @@ actual-mcp-server/
 │   │   ├── rules_*.ts            # Rules (4 tools)
 │   │   ├── tags_*.ts             # Tags (4 tools)
 │   │   ├── notes_*.ts            # Notes (2 tools)
+│   │   ├── analytics_*.ts        # Analytics (6 read-only tools, math in lib/analytics.ts)
 │   │   ├── query_run.ts          # Advanced ActualQL queries
 │   │   ├── bank_sync.ts          # Bank synchronization
 │   │   └── index.ts              # Tool exports
@@ -366,7 +373,7 @@ actual-mcp-server/
 │   ├── e2e/                      # End-to-end tests (Playwright)
 │   │   ├── mcp-client.playwright.spec.ts  # Protocol compliance tests
 │   │   ├── docker.e2e.spec.ts             # Docker smoke tests
-│   │   ├── docker-all-tools.e2e.spec.ts   # All-tools Docker E2E (~80 named tests, all 71 tools)
+│   │   ├── docker-all-tools.e2e.spec.ts   # All-tools Docker E2E (~80 named tests, all 77 tools)
 │   │   ├── run-docker-e2e.sh              # Docker test orchestrator
 │   │   └── suites/                        # Domain suite registration functions (one file per domain)
 │   │       ├── shared-context.ts          # SharedState / TestContext types
@@ -431,7 +438,7 @@ actual-mcp-server/
 5. Tool Registry Initialization
    └─> src/actualToolsManager.ts loads all tools
    └─> Validates tool schemas
-   └─> Registers 71 tools with MCP capabilities
+   └─> Registers 77 tools with MCP capabilities
 
 6. MCP Connection Setup
    └─> Create ActualMCPConnection instance
@@ -532,6 +539,7 @@ OIDC_RESOURCE=your-client-id             # Expected 'aud' claim
 OIDC_ACCEPTED_AUDIENCES=                 # Extra accepted 'aud' values (#245, optional)
 OIDC_JWKS_TRUSTED_HOSTS=                 # Cross-host JWKS allowlist, e.g. Google (#254, optional)
 OIDC_ALLOW_INSECURE_ISSUER=false         # #244 opt-out for a trusted-LAN http issuer
+MCP_READ_ONLY=false                      # 'true' registers only read-only tools (allowlist in lib/readOnlyTools.ts)
 OIDC_SCOPES=                             # Required scopes (empty = none)
 AUTH_BUDGET_ACL=user@example.com:sync-id # Per-user budget ACL (optional)
 

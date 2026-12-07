@@ -19,6 +19,7 @@ WHAT IT TESTS
   Phase 8  — Budgets                 (11 tools)
   Phase 9  — Advanced Query & Sync   (2 tools)
   Phase 9b: Notes                   (2 tools)
+  Phase 9c: Analytics               (6 tools)
   Phase 10 — Session Management      (2 tools)
   Phase 11 — Concurrency             (optional, skipped by default)
   Phase 12 — Full Cleanup            (non-blocking)
@@ -151,6 +152,48 @@ Select a second different category for transfer test. Save as `{budget_cat2_id}`
 
 ---
 
+**Phase 9c: Analytics (6 tools, read-only):**
+
+Amounts are integer cents. Empty data in a fresh test budget is fine: report empty results as OK, only an error is a failure.
+
+- actual_analytics_spending_trend
+  Input: { months: 3, groupBy: "category", top: 5 }
+  Positive: expect months array of 3 entries, groups array, monthTotals object
+  Negative: call with months: 0
+    Expect: validation error mentioning months (minimum 1)
+
+- actual_analytics_compare_periods
+  Input: { groupBy: "category", top: 5 }  (defaults: last month vs the month before)
+  Positive: expect periodA and periodB each with a total, plus change and biggestChanges
+  Negative: call with periodA: { startDate: "2026/01/01", endDate: "2026-01-31" }
+    Expect: validation error mentioning YYYY-MM-DD
+
+- actual_analytics_card_forecast
+  Input: { account: "{txn_acct_id}" }
+  Positive: expect spentSoFar, daysLeft, projected, low and high with low <= projected <= high
+  Negative: call with account: "MCP-NoSuchAccount-{TS}"
+    Expect: error that lists the valid account names
+
+- actual_analytics_recurring_charges
+  Input: { months: 12, minOccurrences: 3, activeOnly: false }
+  Positive: expect an array of recurring charges (may be empty), each with cadence and monthlyCost
+  Negative: call with minOccurrences: 1
+    Expect: validation error mentioning minOccurrences (minimum 2)
+
+- actual_analytics_net_worth
+  Input: { months: 3 }
+  Positive: expect accounts array with balances per month, plus budgetAccounts, trackingAccounts and total
+  Negative: call with months: 61
+    Expect: validation error mentioning months (maximum 60)
+
+- actual_analytics_household_split
+  Input: { month: "2026-01", sharedCategories: ["Rent", "Utilities"], partnerCategory: "Partner Contributions" }
+  Positive: expect sharedSpending, partnerContributions and yourShare numbers
+  Negative: call with month: "2026-1"
+    Expect: validation error mentioning YYYY-MM
+
+---
+
 **Phase 10 — Session Management (2 tools):**
 
 - actual_session_list
@@ -219,11 +262,12 @@ PROMPT 3 (Advanced):
   Phase 8  Budgets:                   X / 11
   Phase 9  Query & Sync:              X / 2
   Phase 9b Notes:                      X / 2
+  Phase 9c Analytics:                 X / 6
   Phase 10 Session Management:        X / 2
   Phase 11 Concurrency:               Skipped / Ran (X/10)
 
 ─────────────────────────────────────────────
-  Total Tools Tested:   X / 64
+  Total Tools Tested:   X / 70
   Passed (✓):           X
   Failed (✗):           X
   Informational (ℹ):    X

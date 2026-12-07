@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { analyzeCoverage, readImplementedTools, API_TO_TOOL, INTERNAL_METHODS } =
+const { analyzeCoverage, readImplementedTools, API_TO_TOOL, INTERNAL_METHODS, PENDING_METHODS } =
   await import('../../scripts/list-actual-api-methods.mjs');
 const ActualApi = await import('@actual-app/api');
 
@@ -46,7 +46,7 @@ console.log('\n[registry sourcing]');
 // (b)-(e) classify the real API surface.
 console.log('\n[coverage analysis: real API surface]');
 {
-  const { covered, internal, gaps, mappingErrors } = analyzeCoverage({ apiMethodsOverride: realMethods });
+  const { covered, internal, pending, gaps, mappingErrors } = analyzeCoverage({ apiMethodsOverride: realMethods });
   assert(mappingErrors.length === 0,
     `no mapping errors (every mapped tool exists in IMPLEMENTED_TOOLS); got ${JSON.stringify(mappingErrors)}`);
   assert(gaps.length === 0,
@@ -55,6 +55,12 @@ console.log('\n[coverage analysis: real API surface]');
     'a known-covered method (getSchedules) is in the covered bucket');
   assert(internal.includes('init') && internal.includes('shutdown'),
     'known lifecycle methods (init, shutdown) are in the internal bucket');
+  const realSet = new Set(realMethods);
+  const expectedPending = [...PENDING_METHODS].filter(m => realSet.has(m));
+  assert(expectedPending.every(m => pending.includes(m)) && pending.length === expectedPending.length,
+    `every PENDING_METHODS entry present in the API lands in the pending bucket (${pending.length})`);
+  assert([...PENDING_METHODS].every(m => !(m in API_TO_TOOL) && !INTERNAL_METHODS.has(m)),
+    'no pending method is also covered (API_TO_TOOL) or internal (INTERNAL_METHODS)');
   assert(!gaps.includes('getSchedules') && !gaps.includes('createTag'),
     'covered methods (getSchedules, createTag) are never in the gaps bucket');
 }
@@ -63,8 +69,9 @@ console.log('\n[coverage analysis: real API surface]');
 console.log('\n[synthetic gap detection]');
 {
   const SYNTH = '__totally_uncovered_method__';
-  const { gaps } = analyzeCoverage({ apiMethodsOverride: [...realMethods, SYNTH] });
+  const { gaps, pending } = analyzeCoverage({ apiMethodsOverride: [...realMethods, SYNTH] });
   assert(gaps.includes(SYNTH), 'a synthetic uncovered method appears in the gaps bucket');
+  assert(!pending.includes(SYNTH), 'a synthetic unknown method is not placed in the pending bucket');
   assert(!gaps.includes('getAccounts'), 'a covered method does not leak into gaps when a synthetic gap is present');
 }
 

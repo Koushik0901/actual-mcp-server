@@ -181,6 +181,7 @@ console.log('Running generated tools smoke tests');
   if (name.includes('tags_create')) inputExample.tag = 'groceries';
   if (name.includes('tags_update')) inputExample.id = '00000000-0000-0000-0000-0000000000aa', inputExample.tag = 'food';
   if (name.includes('tags_delete')) inputExample.id = '00000000-0000-0000-0000-0000000000aa';
+  if (name.includes('analytics_card_forecast')) inputExample.account = 'a1'; // matches getAccounts stub { id: 'a1' }
   if (name.includes('notes_get')) inputExample.id = '00000000-0000-0000-0000-0000000000ab';
   // notes_update: use a budget-YYYY-MM id to bypass the entity-lookup guard
   // (the smoke test stubs return empty entity lists, so a UUID would fail the guard)

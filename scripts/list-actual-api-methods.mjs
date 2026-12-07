@@ -1,14 +1,14 @@
 // scripts/list-actual-api-methods.mjs
 //
 // API coverage auditor (#187). Reports, for every @actual-app/api method,
-// whether it is exposed as an MCP tool, intentionally internal, or a genuine
-// uncovered gap. The earlier version hardcoded a 37-entry tool list that drifted
+// whether it is exposed as an MCP tool, intentionally internal, pending (a real
+// feature not wrapped yet), or a genuine uncovered gap. The earlier version hardcoded a 37-entry tool list that drifted
 // from reality; this version sources the tool set by text-parsing
 // IMPLEMENTED_TOOLS from src/actualToolsManager.ts (the same precedent
 // scripts/version-bump.js uses), so the "implemented" set can never drift again.
 //
 // Exports analyzeCoverage() for tests/unit/check_coverage.test.js, and prints a
-// three-bucket report when run directly (npm run check:coverage).
+// bucketed report when run directly (npm run check:coverage).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -111,8 +111,46 @@ export const INTERNAL_METHODS = new Set([
   'runImport',
 ]);
 
+// Methods that are real, user-facing features of the API but are NOT wrapped by
+// a tool yet: "new in @actual-app/api 26.12, candidates for future tools".
+// This is deliberately separate from INTERNAL_METHODS (which is only for
+// lifecycle/session primitives that must never become tools). Pending methods
+// stay visible in the check:coverage report. When a tool is added for one, move
+// it into API_TO_TOOL and delete it from this set (a method in both fails the
+// unit test's mapping-integrity assertion).
+export const PENDING_METHODS = new Set([
+  // dashboards
+  'addDashboardWidget',
+  'copyDashboardWidget',
+  'createDashboardPage',
+  'deleteDashboardPage',
+  'getDashboardPages',
+  'getDashboardWidgets',
+  'removeDashboardWidget',
+  'renameDashboardPage',
+  'resetDashboard',
+  'updateDashboard',
+  'updateDashboardWidget',
+  // account groups
+  'createAccountGroup',
+  'deleteAccountGroup',
+  'getAccountGroups',
+  'updateAccountGroup',
+  // category templates
+  'applyCategoryTemplate',
+  'getCategoryTemplateAmount',
+  // preferences
+  'getPreferences',
+  'setPreference',
+  // schedules, transactions, budget files
+  'getScheduleDates',
+  'mergeTransactions',
+  'exportBudget',
+  'importBudget',
+]);
+
 /**
- * Classify every API method into covered / internal / genuine gap, and check
+ * Classify every API method into covered / internal / pending / genuine gap, and check
  * mapping integrity (every mapped tool name must exist in IMPLEMENTED_TOOLS).
  *
  * @param {object} [opts]
@@ -127,10 +165,12 @@ export function analyzeCoverage(opts = {}) {
 
   const covered = [];   // { method, tool }
   const internal = [];  // method
+  const pending = [];   // method (real feature, not wrapped yet)
   const gaps = [];      // method
   for (const method of apiMethods) {
     if (API_TO_TOOL[method]) covered.push({ method, tool: API_TO_TOOL[method] });
     else if (INTERNAL_METHODS.has(method)) internal.push(method);
+    else if (PENDING_METHODS.has(method)) pending.push(method);
     else gaps.push(method);
   }
 
@@ -139,7 +179,7 @@ export function analyzeCoverage(opts = {}) {
     .filter(([, tool]) => !implementedSet.has(tool))
     .map(([method, tool]) => ({ method, tool }));
 
-  return { apiMethods, implementedTools, covered, internal, gaps, mappingErrors };
+  return { apiMethods, implementedTools, covered, internal, pending, gaps, mappingErrors };
 }
 
 // ---- CLI report (only when run directly) -----------------------------------
@@ -147,7 +187,7 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain) {
   const ActualApi = await import('@actual-app/api');
   const apiMethods = Object.keys(ActualApi).filter(k => typeof ActualApi[k] === 'function');
-  const { implementedTools, covered, internal, gaps, mappingErrors } = analyzeCoverage({ apiMethodsOverride: apiMethods });
+  const { implementedTools, covered, internal, pending, gaps, mappingErrors } = analyzeCoverage({ apiMethodsOverride: apiMethods });
 
   console.log('=== API Coverage Audit ===\n');
   console.log(`Implemented tools (from IMPLEMENTED_TOOLS): ${implementedTools.length}`);
@@ -159,6 +199,10 @@ if (isMain) {
   console.log(`\nIntentionally internal (${internal.length}):`);
   internal.forEach(m => console.log(`   ${m}`));
 
+  console.log(`\nPending, not wrapped yet (new in @actual-app/api 26.12, candidates for future tools) (${pending.length}):`);
+  if (pending.length === 0) console.log('   (none)');
+  else pending.forEach(m => console.log(`   ${m}`));
+
   console.log(`\nGenuine gaps (${gaps.length}):`);
   if (gaps.length === 0) console.log('   (none: every user-facing API method maps to a tool)');
   else gaps.forEach(m => console.log(`   ${m}`));
@@ -169,7 +213,7 @@ if (isMain) {
   }
 
   console.log('\n=== Summary ===');
-  console.log(`   Covered: ${covered.length} | Internal: ${internal.length} | Gaps: ${gaps.length} | Mapping errors: ${mappingErrors.length}`);
+  console.log(`   Covered: ${covered.length} | Internal: ${internal.length} | Pending: ${pending.length} | Gaps: ${gaps.length} | Mapping errors: ${mappingErrors.length}`);
   if (mappingErrors.length > 0 || gaps.length > 0) {
     console.log('\nNote: gaps or mapping errors found. Add a tool or update the map in this script.');
   }

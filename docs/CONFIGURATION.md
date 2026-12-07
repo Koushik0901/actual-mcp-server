@@ -63,6 +63,7 @@ Legend for **Source**: `schema` = validated Zod key; `raw` = read directly from
 | `AUTH_PROVIDER` | enum | `none` | No | no | schema | config | `none` (static Bearer) or `oidc` |
 | `MCP_SSE_AUTHORIZATION` | string | (none) | No | yes | schema | config | Static Bearer token (raw token, not `Bearer ...`) |
 | `MCP_ALLOW_UNAUTHENTICATED` | bool string | `false` | No | no | schema | `index.ts` | #242 opt-out: only `true` lets HTTP serve unauthenticated on a non-loopback bind; otherwise the server refuses to start |
+| `MCP_READ_ONLY` | bool string | `false` | No | no | schema | `actualToolsManager.ts` (via `lib/readOnlyTools.ts`) | Only the exact string `true` enables read-only mode: `initialize()` registers just the `READ_ONLY_TOOLS` allowlist, so no write tool is listed or callable |
 | `OIDC_ISSUER` | url string | (none) | If oidc | no | schema | config | OIDC issuer URL |
 | `OIDC_ALLOW_INSECURE_ISSUER` | bool string | `false` | No | no | schema | `httpServer.ts` | #244 opt-out: allow an http OIDC issuer on a trusted network (default refuses non-https/non-loopback issuers at startup) |
 | `OIDC_RESOURCE` | url string | (none) | No | no | schema | config | Expected `aud` claim |

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { ToolDefinition } from '../types/tool.d.js';
 import { formatZodError } from './lib/zod-error-format.js';
+import { READ_ONLY_TOOLS, isReadOnlyMode } from './lib/readOnlyTools.js';
 
 // ✅ List of tools already implemented in this class.
 // Adding the tool name here is considered fully implemented.
@@ -79,6 +80,12 @@ const IMPLEMENTED_TOOLS = [
   'actual_tags_delete',
   'actual_notes_get',
   'actual_notes_update',
+  'actual_analytics_card_forecast',
+  'actual_analytics_compare_periods',
+  'actual_analytics_household_split',
+  'actual_analytics_net_worth',
+  'actual_analytics_recurring_charges',
+  'actual_analytics_spending_trend',
 ];
 
 // 🔑 Mapping of Actual API function names → your MCP tool names
@@ -134,14 +141,18 @@ class ActualToolsManager {
     // Dynamically import all tool modules from src/tools/index.ts
     const toolModules = (await import('./tools/index.js')) as Record<string, unknown>;
     let count = 0;
+    // MCP_READ_ONLY=true: register only the explicit read-only allowlist, so no
+    // client can call a tool that changes budget data.
+    const readOnly = isReadOnlyMode();
     for (const [_key, tool] of Object.entries(toolModules)) {
       const t = tool as unknown as { name?: string };
+      if (t && t.name && readOnly && !READ_ONLY_TOOLS.has(t.name)) continue;
       if (t && t.name) {
         this.tools.set(t.name, tool as unknown as ToolDefinition);
         count++;
       }
     }
-    logger.info(`🔗 Loaded ${count} tool modules from src/tools`);
+    logger.info(`🔗 Loaded ${count} tool modules from src/tools${readOnly ? ' (read-only mode)' : ''}`);
   }
 
   getToolNames(): string[] {

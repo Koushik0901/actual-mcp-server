@@ -14,6 +14,9 @@ export const configSchema = z.object({
   MCP_BRIDGE_PORT: z.string().default('3600'),
   MCP_TRANSPORT_MODE: z.enum(['--http']).default('--http'),
   MCP_SSE_AUTHORIZATION: z.string().optional(),
+  // Expose only read-only tools (see src/lib/readOnlyTools.ts). Strict parse:
+  // only the exact string 'true' enables it.
+  MCP_READ_ONLY: z.string().optional().transform(val => val === 'true'),
   // #242: explicit opt-out for the required-by-default HTTP auth gate. When auth
   // is unconfigured AND the bind is non-loopback, the server refuses to start
   // unless this is the exact string 'true'. Strict parse (only 'true' enables)

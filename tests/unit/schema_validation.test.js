@@ -74,6 +74,12 @@ async function expectCallError(tool, input, label) {
     rules_update_tool,
     transactions_create_tool,
     entities_search_tool,
+    analytics_trend_tool,
+    analytics_compare_tool,
+    analytics_forecast_tool,
+    analytics_recurring_tool,
+    analytics_net_worth_tool,
+    analytics_household_tool,
   ] = await Promise.all([
     import('../../dist/src/tools/rules_create.js').then(m => m.default),
     import('../../dist/src/tools/budget_updates_batch.js').then(m => m.default),
@@ -95,6 +101,12 @@ async function expectCallError(tool, input, label) {
     import('../../dist/src/tools/rules_update.js').then(m => m.default),
     import('../../dist/src/tools/transactions_create.js').then(m => m.default),
     import('../../dist/src/tools/entities_search.js').then(m => m.default),
+    import('../../dist/src/tools/analytics_spending_trend.js').then(m => m.default),
+    import('../../dist/src/tools/analytics_compare_periods.js').then(m => m.default),
+    import('../../dist/src/tools/analytics_card_forecast.js').then(m => m.default),
+    import('../../dist/src/tools/analytics_recurring_charges.js').then(m => m.default),
+    import('../../dist/src/tools/analytics_net_worth.js').then(m => m.default),
+    import('../../dist/src/tools/analytics_household_split.js').then(m => m.default),
   ]);
 
   let failures = 0;
@@ -611,6 +623,36 @@ async function expectCallError(tool, input, label) {
   if (!expectParseOk(entities_search_tool, { type: 'payees', query: 'amazon' }, 'valid: defaults applied')) fail();
   if (!expectParseOk(entities_search_tool, { type: 'categories', query: ['gro', 'rent'], matchType: 'fuzzy', limit: 5 },
     'valid: multi-pattern fuzzy with limit')) fail();
+
+  // ── actual_analytics_* ──────────────────────────────────────────────────
+  console.log('\n[actual_analytics_*]');
+
+  if (!expectParseError(analytics_trend_tool, { months: 0 }, 'spending_trend: months below 1')) fail();
+  if (!expectParseError(analytics_trend_tool, { months: 37 }, 'spending_trend: months above 36')) fail();
+  if (!expectParseError(analytics_trend_tool, { groupBy: 'merchant' }, 'spending_trend: unknown groupBy')) fail();
+  if (!expectParseError(analytics_trend_tool, { top: 0 }, 'spending_trend: top below 1')) fail();
+  if (!expectParseOk(analytics_trend_tool, {}, 'spending_trend: defaults applied')) fail();
+  if (!expectParseError(analytics_compare_tool, { periodA: { startDate: '2026/01/01', endDate: '2026-01-31' } },
+    'compare_periods: bad date format')) fail();
+  if (!expectParseError(analytics_compare_tool, { periodA: { startDate: '2026-01-01' } },
+    'compare_periods: period missing endDate')) fail();
+  if (!expectParseOk(analytics_compare_tool,
+    { periodA: { startDate: '2026-01-01', endDate: '2026-01-31' }, periodB: { startDate: '2026-02-01', endDate: '2026-02-28' } },
+    'compare_periods: valid periods')) fail();
+  if (!expectParseError(analytics_forecast_tool, {}, 'card_forecast: missing account')) fail();
+  if (!expectParseError(analytics_forecast_tool, { account: '' }, 'card_forecast: empty account')) fail();
+  if (!expectParseError(analytics_forecast_tool, { account: 'Amex', historyMonths: 25 }, 'card_forecast: historyMonths above 24')) fail();
+  if (!expectParseOk(analytics_forecast_tool, { account: 'Amex' }, 'card_forecast: valid account name')) fail();
+  if (!expectParseError(analytics_recurring_tool, { months: 2 }, 'recurring_charges: months below 3')) fail();
+  if (!expectParseError(analytics_recurring_tool, { minOccurrences: 1 }, 'recurring_charges: minOccurrences below 2')) fail();
+  if (!expectParseOk(analytics_recurring_tool, {}, 'recurring_charges: defaults applied')) fail();
+  if (!expectParseError(analytics_net_worth_tool, { months: 61 }, 'net_worth: months above 60')) fail();
+  if (!expectParseError(analytics_net_worth_tool, { months: 0 }, 'net_worth: months below 1')) fail();
+  if (!expectParseOk(analytics_net_worth_tool, { months: 12 }, 'net_worth: valid months')) fail();
+  if (!expectParseError(analytics_household_tool, { month: '2026-1' }, 'household_split: month not YYYY-MM')) fail();
+  if (!expectParseError(analytics_household_tool, { month: '2026-01-15' }, 'household_split: month is a full date')) fail();
+  if (!expectParseError(analytics_household_tool, { sharedCategories: [] }, 'household_split: empty sharedCategories')) fail();
+  if (!expectParseOk(analytics_household_tool, { month: '2026-01' }, 'household_split: valid month')) fail();
 
   // ─── summary ─────────────────────────────────────────────────────────────
   console.log('');
