@@ -258,8 +258,10 @@ await check('NEGATIVE: getExperimentalFeatures() before initialize() fails close
 // to 171497).
 // #874 (transfer payee duplicate guard, create_counterpart) grows every surface on purpose: legacy
 // 127058 to 127572, compact 44440 to 44680, all 171497 to 172251 (see tools_list_size_budget.test.js).
-const DEFAULT_BYTES = { legacy: 127572, compact: 44680, all: 172251 };
-const DEFAULT_COUNT = { legacy: 85, compact: 15, all: 100 };
+// Fork addition: the fork's analytics additions (3 legacy analytics tools + the compact analyze_household)
+// changed every surface on purpose: legacy 127572 to 131317, compact 44680 to 47008, all 172251 to 178324.
+const DEFAULT_BYTES = { legacy: 131317, compact: 47008, all: 178324 };
+const DEFAULT_COUNT = { legacy: 88, compact: 16, all: 104 };
 const LIST_ENTITIES_DEFAULT_BYTES = 3900;
 
 async function listEntries(surface, experimental) {
@@ -292,7 +294,7 @@ await check('default configuration: the published list_entities entry is the sam
   assert.strictEqual(bytes(entries.find((e) => e.name === 'list_entities')), LIST_ENTITIES_DEFAULT_BYTES);
 });
 
-await check('with the feature on, the legacy list gains exactly the feature tools and the compact list keeps its 15 tools', async () => {
+await check('with the feature on, the legacy list gains exactly the feature tools and the compact list keeps its 16 tools', async () => {
   const legacy = await listEntries('legacy', FEATURE);
   assert.strictEqual(legacy.length, DEFAULT_COUNT.legacy + FEATURE_TOOLS.length);
   assert.ok(legacy.some((e) => e.name === GATED));

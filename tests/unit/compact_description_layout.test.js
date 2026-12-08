@@ -109,10 +109,10 @@ await check('NEGATIVE: a last line that does not start with Returns is reported'
 // (what the tool does) is not flagged. Kept apart from layoutProblems, which covers five tools.
 const restatementProblems = (name, description) =>
   description.includes('Read-only') ? [`${name}: restates the readOnlyHint annotation (contains "Read-only")`] : [];
-const READ_TOOLS = ['get_context', 'list_budget_months', 'list_entities', 'run_query', 'search_transactions', 'summarize_transactions'];
+const READ_TOOLS = ['analyze_household', 'get_context', 'list_budget_months', 'list_entities', 'run_query', 'search_transactions', 'summarize_transactions'];
 const readOnlyEntries = entries.filter((e) => e.annotations?.readOnlyHint === true);
 
-await check('#713: the compact read tools are exactly the six expected (the check below is not vacuous)', () => {
+await check('#713: the compact read tools are exactly the seven expected (the check below is not vacuous)', () => {
   assert.deepStrictEqual(readOnlyEntries.map((e) => e.name).sort(), READ_TOOLS);
 });
 await check('#713: no compact read tool restates its readOnlyHint annotation', () => {

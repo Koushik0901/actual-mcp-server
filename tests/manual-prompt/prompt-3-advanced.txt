@@ -21,6 +21,7 @@ WHAT IT TESTS
   Phase 9b: Notes                   (4 operations)
   Phase 9c: Preferences              (1 operation)
   Phase 9d: Export / Import          (2 operations)
+  Phase 9e: Household Analytics      (3 operations)
   Phase 10:  Session Management      (2 operations, legacy or all surface only)
   Phase 11:  Concurrency             (optional, skipped by default)
   Phase 12:  Full Cleanup            (non-blocking)
@@ -37,7 +38,7 @@ Use the SAME testing rules:
 - NEVER call tools in parallel
 
 Compact surface reminders: the selector is `report` for summarize_transactions, `action` for
-every manage_* tool, `type` for list_entities and `topic` for get_context. list_budget_months
+every manage_* tool, `mode` for analyze_household, `type` for list_entities and `topic` for get_context. list_budget_months
 and run_query take no selector. Arguments are flat snake_case.
 
 ---
@@ -279,6 +280,31 @@ as skipped.
 
 ---
 
+**Phase 9e: Household Analytics (3 operations, read-only):**
+
+- analyze_household, mode: "card_forecast"
+  Input: { mode: "card_forecast", account_id: "{txn_acct_id}", history_months: 6 }
+  Positive: expect amountsIn "cents" and the numeric fields projected, low, high and spentSoFar,
+    with low <= projected <= high. Amounts are integer cents, never decimal dollars.
+  Negative: call with { mode: "card_forecast" } (no account_id)
+    Expect: rejected with "required for mode: card_forecast" naming account_id. A result is a FAILURE.
+
+- analyze_household, mode: "net_worth"
+  Input: { mode: "net_worth", months: 3 }
+  Positive: expect amountsIn "cents", accounts with balances for 3 month-ends, and totals for
+    budget, tracking and overall accounts.
+  Negative: call with { mode: "net_worth", months: 0 }
+    Expect: rejected with a validation error naming months.
+
+- analyze_household, mode: "household_split"
+  Input: { mode: "household_split", shared_categories: ["Rent"], partner_category: "MCP-NoSuchCategory-{TS}" }
+  Positive: expect amountsIn "cents", sharedSpending, partnerContributions and yourShare, and the
+    unmatched partner category listed in unmatchedCategories rather than counted silently.
+  Negative: call with { mode: "household_split", month: "2026-13" }
+    Expect: rejected with a validation error naming month (use YYYY-MM).
+
+---
+
 [legacy or all surface only: skip on compact]
 
 **Phase 10: Session Management (2 operations):**
@@ -359,18 +385,19 @@ PROMPT 3 (Advanced):
   Phase 9b Notes:                      X / 4   (X / 2 when category_automations and set_automations were skipped)
   Phase 9c Preferences:                X / 1
   Phase 9d Export / Import:            X / 2
+  Phase 9e Household Analytics:        X / 3
   Phase 10 Session Management:        X / 2
   Phase 11 Concurrency:               Skipped / Ran (X/10)
 
 ─────────────────────────────────────────────
-  Total Tools Tested:   X / 89   (X / 85 when the four experimental operations were skipped)
+  Total Tools Tested:   X / 92   (X / 88 when the four experimental operations were skipped)
   Passed (✓):           X
   Failed (✗):           X
   Informational (ℹ):    X
   Cleanup:              Complete / Partial
 ─────────────────────────────────────────────
 
-On the compact surface Phase 10 is skipped, so the reachable maximum is 83 and the
+On the compact surface Phase 10 is skipped, so the reachable maximum is 86 and the
 Phase 10 line reads "Skipped".
 
 FAILURES (if any):

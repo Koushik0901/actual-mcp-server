@@ -18,6 +18,9 @@ On `manage_accounts` and `manage_categories`, `entity` is required for `create`,
 |---|---|---|
 | `actual_account_flow_summary` | `summarize_transactions` (`report: "account_flow"`) | `start_date` is sent as `startDate`; `end_date` is sent as `endDate`; `account_ids` is sent as `accountIds` |
 | `actual_recurring_expenses_summary` | `summarize_transactions` (`report: "recurring"`) | `start_date` is sent as `startDate`; `end_date` is sent as `endDate`; `account_ids` is sent as `accountIds`; `min_occurrences` is sent as `minOccurrences`; `include_inactive` is sent as `includeInactive` |
+| `actual_analytics_card_forecast` | `analyze_household` (`mode: "card_forecast"`) | `account_id` is sent as `accountId`; `history_months` is sent as `historyMonths` |
+| `actual_analytics_net_worth` | `analyze_household` (`mode: "net_worth"`) | none |
+| `actual_analytics_household_split` | `analyze_household` (`mode: "household_split"`) | `shared_categories` is sent as `sharedCategories`; `partner_category` is sent as `partnerCategory` |
 | `actual_accounts_close` | `manage_accounts` (`action: "close"`) | `transfer_account_id` is sent as `transferAccountId`; `transfer_category_id` is sent as `transferCategoryId`; `entity` is not forwarded |
 | `actual_accounts_create` | `manage_accounts` (`action: "create"`) | `entity` is not forwarded |
 | `actual_accounts_delete` | `manage_accounts` (`action: "delete"`) | `entity` is not forwarded |

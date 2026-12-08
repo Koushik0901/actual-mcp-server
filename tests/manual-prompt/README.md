@@ -10,7 +10,7 @@
 
 This folder contains **three sequentially numbered prompts**. You paste them one at a time into the **same AI chat session**, progressing from lightweight smoke testing to full comprehensive coverage.
 
-The prompts target a chat client on the **default compact tool surface** (`MCP_TOOL_SURFACE=compact`): 15 tools over 85 operations. Each tool takes one selector argument (`topic`, `type`, `by`, `report` or `action`) that picks the operation. Every (tool, selector value) pair must be named on at least one prompt line; `tests/unit/new_tool_completeness.test.js` enforces that.
+The prompts target a chat client on the **default compact tool surface** (`MCP_TOOL_SURFACE=compact`): 16 tools over 88 operations. Each tool takes one selector argument (`topic`, `type`, `by`, `report`, `mode` or `action`) that picks the operation. Every (tool, selector value) pair must be named on at least one prompt line; `tests/unit/new_tool_completeness.test.js` enforces that.
 
 Because all three prompts run in the **same chat session**, the AI retains:
 - The `{TS}` session timestamp generated in Prompt 1
@@ -65,14 +65,15 @@ Because all three prompts run in the **same chat session**, the AI retains:
 | 9b | Prompt 3 | 4 | Notes (get + set): `list_entities` type note, the `set_note` actions; experimental `list_entities` type category_automations (#840) and `manage_categories` action `set_automations` (#842, negatives only), both skipped unless MCP_EXPERIMENTAL names budget_automations |
 | 9c | Prompt 3 | 1 | Preferences (synced display settings, #333): `get_context` topic preferences |
 | 9d | Prompt 3 | 2 | Budget export + import round trip (#332/#334). **Import half needs a disposable budget**: it adds a new budget file to the server that no tool here can remove |
+| 9e | Prompt 3 | 3 | Household analytics (read-only): `analyze_household` modes card_forecast, net_worth, household_split |
 | 10 | Prompt 3 | 2 | Session management (`actual_session_list`, `actual_session_close`). **Legacy or all surface only**: the block is skipped on compact, so it is counted separately from the compact total |
 | 11 | Prompt 3 |  | Concurrency (optional, skipped by default) |
 | 12 | Prompt 3 |  | Full cleanup |
 
-**Total: 92 tools across 3 prompts**
+**Total: 95 tools across 3 prompts**
 
-The 91 nominal operations include the 2 session operations of Phase 10. On the compact surface that
-block is skipped, so a compact run reaches at most 89.
+The 94 nominal operations include the 2 session operations of Phase 10. On the compact surface that
+block is skipped, so a compact run reaches at most 92.
 
 ---
 

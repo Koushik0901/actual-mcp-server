@@ -4,7 +4,7 @@
 // flip, because that code published the 85 legacy tools when the variable was unset.
 //
 // What this proves, and why each part exists:
-//   - the three surfaces list what they promise (15 compact, 85 legacy, both), and the default
+//   - the three surfaces list what they promise (16 compact, 88 legacy, both), and the default
 //     is read from the REAL built entrypoint with the variable unset, not from a parameter;
 //   - MCP_TOOLSETS=chat and MCP_TOOLS work in compact names (ticket decisions R1, R2): the chat
 //     preset lists six tools, and each ACTION stays refused per legacy operation, naming the
@@ -49,7 +49,7 @@ const manager = (await import('../../dist/src/actualToolsManager.js')).default;
 
 const COMPACT_NAMES = COMPACT_TOOLS.map((t) => t.name);
 const COMPACT_CHAT = ['get_context', 'run_query', 'manage_transactions', 'manage_budget_months', 'manage_rules', 'list_budget_months'];
-const COMPACT_READ = ['get_context', 'list_entities', 'search_transactions', 'summarize_transactions', 'list_budget_months', 'run_query'];
+const COMPACT_READ = ['get_context', 'list_entities', 'search_transactions', 'summarize_transactions', 'list_budget_months', 'run_query', 'analyze_household'];
 const UUID = '11111111-1111-4111-8111-111111111111';
 const sameSet = (a, b) => assert.deepStrictEqual([...a].sort(), [...b].sort());
 const reason = async (fn) => { try { await fn(); } catch (e) { return e; } return undefined; };
@@ -118,16 +118,16 @@ function runToExit(extra) {
   });
 }
 
-await check('the built entrypoint with MCP_TOOL_SURFACE unset lists exactly the 15 compact tools, none prefixed actual_', async () => {
+await check('the built entrypoint with MCP_TOOL_SURFACE unset lists exactly the 16 compact tools, none prefixed actual_', async () => {
   const names = await stdioList({});
   assert.deepStrictEqual(names, COMPACT_NAMES);
-  assert.strictEqual(names.length, 15);
+  assert.strictEqual(names.length, 16);
   assert.ok(names.every((n) => !n.startsWith('actual_')));
 });
 
-await check('NEGATIVE: MCP_TOOL_SURFACE=legacy on the built entrypoint lists 85 actual_ tools and no compact one', async () => {
+await check('NEGATIVE: MCP_TOOL_SURFACE=legacy on the built entrypoint lists 88 actual_ tools and no compact one', async () => {
   const names = await stdioList({ MCP_TOOL_SURFACE: 'legacy' });
-  assert.strictEqual(names.length, 85);
+  assert.strictEqual(names.length, 88);
   assert.ok(names.every((n) => n.startsWith('actual_')));
   assert.ok(!names.includes('get_context'));
 });
@@ -153,16 +153,16 @@ await check('the config schema default for MCP_TOOL_SURFACE is compact', async (
   assert.strictEqual(r.data.MCP_TOOL_SURFACE, 'compact');
 });
 
-await check('compact lists the 15 compact tools, legacy lists 85, all lists both (100)', async () => {
+await check('compact lists the 16 compact tools, legacy lists 88, all lists both (104)', async () => {
   await init({ surface: 'compact' });
   assert.deepStrictEqual(manager.getPublishedToolNames(), COMPACT_NAMES);
   await init({ surface: 'legacy' });
   const legacy = manager.getPublishedToolNames();
-  assert.strictEqual(legacy.length, 85);
+  assert.strictEqual(legacy.length, 88);
   assert.ok(legacy.every((n) => n.startsWith('actual_')));
   await init({ surface: 'all' });
   const all = manager.getPublishedToolNames();
-  assert.strictEqual(all.length, 100);
+  assert.strictEqual(all.length, 104);
   sameSet(all, [...legacy, ...COMPACT_NAMES]);
 });
 
@@ -252,7 +252,7 @@ await check('NEGATIVE: a compact name is refused under the legacy surface, namin
 
 // ---- read-only ----
 
-await check('MCP_READ_ONLY=true under the default surface lists exactly the six read tools', async () => {
+await check('MCP_READ_ONLY=true under the default surface lists exactly the seven read tools', async () => {
   await init({ surface: 'compact', readOnly: true });
   assert.deepStrictEqual(manager.getPublishedToolNames(), COMPACT_READ);
 });

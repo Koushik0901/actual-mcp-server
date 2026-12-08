@@ -1,1 +1,1 @@
-Actual Budget MCP server: 15 tools over 89 operations, HTTP + stdio, LibreChat and Claude Desktop
+Actual Budget MCP server: 16 tools over 92 operations, HTTP + stdio, LibreChat and Claude Desktop

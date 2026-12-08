@@ -230,6 +230,8 @@ console.log('Running generated tools smoke tests');
   if (name.includes('transactions_aggregate')) inputExample.startDate = '2025-01-01', inputExample.endDate = '2025-01-31', inputExample.groupBy = 'month';
   if (name.includes('account_flow_summary')) inputExample.startDate = '2025-01-01', inputExample.endDate = '2025-01-31', inputExample.accountIds = ['a1'];
   if (name.includes('recurring_expenses_summary')) inputExample.months = 12; // #426: months alone satisfies the startDate-XOR-months rule; minOccurrences/includeInactive default
+  if (name.includes('analytics_card_forecast')) inputExample.accountId = 'a1'; // matches the snapshot stub account; resolveFilterId is stubbed below
+  if (name.includes('analytics_household_split')) inputExample.month = '2025-01'; // sharedCategories and partnerCategory default
   if (name.includes('transactions_get')) inputExample.accountId = 'a1'; // matches getAccounts stub { id: 'a1' } — nil-UUID would hit not-found path and return { error } without result
   if (name.includes('transactions_merge')) inputExample.ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
   if (name.includes('transactions_delete')) inputExample.id = '00000000-0000-0000-0000-000000000001';
@@ -395,6 +397,23 @@ console.log('Running generated tools smoke tests');
       }
 
       // Shape-specific assertions
+      if (n === 'analytics_card_forecast') {
+        const r = res?.result;
+        if (r?.amountsIn !== 'cents' || r?.account !== 'Cash') shapeErr('expected amountsIn cents and the resolved account name');
+        if (typeof r?.projected !== 'number' || typeof r?.low !== 'number' || typeof r?.high !== 'number') shapeErr('expected numeric projected, low and high');
+        if (!/^\d{4}-\d{2}$/.test(r?.month)) shapeErr('expected a YYYY-MM month');
+      }
+      if (n === 'analytics_net_worth') {
+        const r = res?.result;
+        if (!Array.isArray(r?.months) || r.months.length !== 12) shapeErr('expected 12 months by default');
+        if (!Array.isArray(r?.accounts) || r.accounts.length !== 1 || r.accounts[0].account !== 'Cash') shapeErr('expected the one open account');
+        if (typeof r?.total !== 'object' || Object.keys(r.total).length !== 12) shapeErr('expected a total per month');
+      }
+      if (n === 'analytics_household_split') {
+        const r = res?.result;
+        if (r?.month !== '2025-01' || typeof r?.sharedSpending !== 'number' || typeof r?.yourShare !== 'number') shapeErr('expected the month and numeric sharedSpending and yourShare');
+        if (!Array.isArray(r?.unmatchedCategories) || r.unmatchedCategories.length !== 4) shapeErr('expected all four default names unmatched against the stub categories');
+      }
       if (n === 'accounts_get_balance') {
         // balance is a number on success, null on error (account not found path)
         if (typeof res?.balance !== 'number' && res?.balance !== null) shapeErr(`expected numeric balance or null`);

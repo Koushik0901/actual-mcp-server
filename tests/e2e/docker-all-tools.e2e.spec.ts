@@ -6098,6 +6098,18 @@ test.describe('legacy smoke (MCP_TOOL_SURFACE=all)', () => {
     test.skip(!names.includes('actual_accounts_list'), 'no legacy tools published on this surface');
   });
 
+  // Fork addition: one row for the three legacy analytics tools (read-only, nothing to clean up).
+  test('actual_analytics_card_forecast, actual_analytics_net_worth and actual_analytics_household_split - answer in cents and refuse out-of-range input', async ({ mcp, makeAccount }) => {
+    const account = await makeAccount();
+    const forecast = await mcp.call('actual_analytics_card_forecast', { accountId: account.id }) as any;
+    expect(forecast.amountsIn).toBe('cents');
+    expect(await refusal(() => mcp.call('actual_analytics_card_forecast', { accountId: account.id, historyMonths: 99 }))).toMatch(/historyMonths/);
+    expect(((await mcp.call('actual_analytics_net_worth', { months: 3 })) as any).amountsIn).toBe('cents');
+    expect(await refusal(() => mcp.call('actual_analytics_net_worth', { months: 61 }))).toMatch(/months/);
+    expect(((await mcp.call('actual_analytics_household_split', {})) as any).amountsIn).toBe('cents');
+    expect(await refusal(() => mcp.call('actual_analytics_household_split', { month: 'last month' }))).toMatch(/YYYY-MM|month/);
+  });
+
   test('actual_accounts_list - answers, and its structuredContent validates and equals the text block', async ({ mcp, makeAccount }) => {
     await makeAccount();
     const schema = (await mcp.listTools()).find((t: any) => t.name === 'actual_accounts_list').outputSchema;
@@ -7180,5 +7192,35 @@ test.describe('legacy smoke (MCP_TOOL_SURFACE=all)', () => {
     const listed = (await mcp.call('list_entities', { type: 'account' })) as any[];
     expect(listed.find((a: any) => a?.id === account.id)?.account_group_id).toBe(groupId);
     expect(await refusal(() => mcp.call('actual_accounts_update', { id: account.id, fields: { account_group_id: 'not-a-uuid' } }))).toMatch(/account_group_id/);
+  });
+});
+
+// Fork addition: household analytics. analyze_household is read-only, so no cleanup is needed.
+// Each mode has a positive and a negative. The legacy tools it maps to are in the legacy smoke block.
+test.describe('Docker E2E - compact analyze_household', () => {
+  test('analyze_household card_forecast - reports cents and refuses a missing account_id', async ({ mcp, makeAccount }) => {
+    const account = await makeAccount();
+    const forecast = await mcp.call('analyze_household', { mode: 'card_forecast', account_id: account.id, history_months: 3 }) as any;
+    expect(forecast.amountsIn).toBe('cents');
+    expect(typeof forecast.projected).toBe('number');
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'card_forecast' }))).toMatch(/account_id/);
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'card_forecast', account_id: 'Checking' }))).toMatch(/account id/);
+  });
+
+  test('analyze_household net_worth - reports cents and refuses months 0', async ({ mcp }) => {
+    const worth = await mcp.call('analyze_household', { mode: 'net_worth', months: 3 }) as any;
+    expect(worth.amountsIn).toBe('cents');
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'net_worth', months: 0 }))).toMatch(/months/);
+  });
+
+  test('analyze_household household_split - lists an unmatched category and refuses a bad month', async ({ mcp }) => {
+    const split = await mcp.call('analyze_household', {
+      mode: 'household_split',
+      shared_categories: ['Rent'],
+      partner_category: `E2E-NoSuchCategory-${uniqueSuffix()}`,
+    }) as any;
+    expect(split.amountsIn).toBe('cents');
+    expect(split.unmatchedCategories.length).toBeGreaterThanOrEqual(1);
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'household_split', month: '2026-13' }))).toMatch(/month|YYYY-MM/);
   });
 });

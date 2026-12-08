@@ -530,6 +530,50 @@ export async function advancedTests(client, context, opts = {}) {
     }
     console.log(`  imported_payee filtering: ${impPassed}/${impPassed + impFailed} passed${impFailed ? ` (${impFailed} failed)` : ''}`);
   }
+
+  // Household analytics (fork addition): analyze_household is read-only, so nothing is created
+  // and nothing needs cleanup. Each mode gets a positive call and a negative that must be refused.
+  console.log("\nTesting household analytics (analyze_household)...");
+  const refused = async (args, pattern, label) => {
+    try {
+      await callTool("analyze_household", args);
+      fail(`${label}: expected a refusal but the call succeeded`);
+    } catch (err) {
+      if (pattern.test(String(err.message))) console.log(`  ✓ ${label}: correctly refused`);
+      else fail(`${label}: refused with an unexpected message: ${err.message}`);
+    }
+  };
+  try {
+    const accts = await callTool("list_entities", { type: "account" });
+    const acctList = Array.isArray(accts) ? accts : (accts?.result ?? []);
+    const acctId = acctList.find((a) => a?.id && !a?.closed)?.id;
+    if (!acctId) {
+      skip("skip: no open account in the budget; analyze_household card_forecast not exercised");
+    } else {
+      const forecast = await callTool("analyze_household", { mode: "card_forecast", account_id: acctId, history_months: 3 });
+      const f = forecast?.result ?? forecast;
+      if (f?.amountsIn === "cents") console.log("  ✓ analyze_household card_forecast: amountsIn is cents");
+      else fail(`analyze_household card_forecast: expected amountsIn "cents", got ${JSON.stringify(f).slice(0, 120)}`);
+    }
+    await refused({ mode: "card_forecast" }, /account_id/, "analyze_household card_forecast without account_id");
+
+    const worth = await callTool("analyze_household", { mode: "net_worth", months: 3 });
+    const w = worth?.result ?? worth;
+    if (w?.amountsIn === "cents") console.log("  ✓ analyze_household net_worth: amountsIn is cents");
+    else fail(`analyze_household net_worth: expected amountsIn "cents", got ${JSON.stringify(w).slice(0, 120)}`);
+    await refused({ mode: "net_worth", months: 0 }, /months/, "analyze_household net_worth with months 0");
+
+    const split = await callTool("analyze_household", { mode: "household_split", shared_categories: ["Rent"], partner_category: `MCP-NoSuchCategory-${Date.now()}` });
+    const sp = split?.result ?? split;
+    if (sp?.amountsIn === "cents" && Array.isArray(sp?.unmatchedCategories) && sp.unmatchedCategories.length >= 1) {
+      console.log("  ✓ analyze_household household_split: unmatched partner category is listed");
+    } else {
+      fail(`analyze_household household_split: expected amountsIn "cents" and unmatchedCategories, got ${JSON.stringify(sp).slice(0, 160)}`);
+    }
+    await refused({ mode: "household_split", month: "2026-13" }, /month|YYYY-MM/, "analyze_household household_split with month 2026-13");
+  } catch (err) {
+    fail(`analyze_household test error: ${err.message}`);
+  }
 }
 
 /**

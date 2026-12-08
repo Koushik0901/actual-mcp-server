@@ -72,6 +72,9 @@ export const TOOLSETS = {
   analysis: [
     'actual_account_flow_summary',
     'actual_recurring_expenses_summary',
+    'actual_analytics_card_forecast',
+    'actual_analytics_net_worth',
+    'actual_analytics_household_split',
     'actual_transactions_summary_by_category',
     'actual_transactions_summary_by_payee',
     'actual_transactions_aggregate',

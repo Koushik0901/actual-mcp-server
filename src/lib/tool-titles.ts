@@ -18,6 +18,9 @@
 
 export const TOOL_TITLES: Readonly<Record<string, string>> = {
   actual_account_flow_summary: 'Explain account balance changes',
+  actual_analytics_card_forecast: 'Show card spending forecast',
+  actual_analytics_household_split: 'Show household cost split',
+  actual_analytics_net_worth: 'Show net worth by month',
   actual_account_groups_create: 'Create account group',
   actual_account_groups_delete: 'Delete account group',
   actual_account_groups_list: 'List account groups',
@@ -115,6 +118,8 @@ export const TOOL_TITLES: Readonly<Record<string, string>> = {
   // Compact tools (#674).
   list_budget_months: 'List or get budget months',
   run_query: 'Run read-only budget query',
+  // Compact tools (household analytics).
+  analyze_household: 'Show household analytics',
   // Compact tools (#675).
   manage_transactions: 'Manage transactions',
   // Compact tools (#676).

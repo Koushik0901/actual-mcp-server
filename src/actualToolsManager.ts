@@ -25,6 +25,9 @@ const warnedAliases = new Set<string>();
 const IMPLEMENTED_TOOLS = [
   'actual_account_flow_summary',
   'actual_recurring_expenses_summary',
+  'actual_analytics_card_forecast',
+  'actual_analytics_net_worth',
+  'actual_analytics_household_split',
   'actual_accounts_close',
   'actual_accounts_create',
   'actual_accounts_delete',

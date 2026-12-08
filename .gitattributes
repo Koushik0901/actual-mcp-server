@@ -1,0 +1,2 @@
+# Shell scripts must keep LF endings: a CRLF entrypoint.sh breaks the Docker image.
+*.sh text eol=lf
