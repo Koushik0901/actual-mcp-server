@@ -107,7 +107,7 @@ closes the budget, forcing a re-download + re-login). Run it locally with `RUN_S
 
 The compact leg (#681) is a THIRD run: `run-docker-e2e.sh` Step 6c runs `compact-surface.e2e.spec.ts`
 as the Playwright project `docker-e2e-compact-stdio`, from the HOST over stdio like step 6b, with
-`MCP_E2E_TOOL_SURFACE=compact`. It asserts the published `tools/list` is exactly the 15 compact
+`MCP_E2E_TOOL_SURFACE=compact`. It asserts the published `tools/list` is exactly the 16 compact
 tools, reads the version through `get_context`, round-trips a throwaway account through
 `manage_accounts` and `list_entities`, and checks that a direct legacy call is refused. It runs at
 the full level only and is skipped when `RUN_STDIO_E2E=false` (the script default is on), it does
