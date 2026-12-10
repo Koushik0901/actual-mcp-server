@@ -764,6 +764,10 @@ DEFAULT_CONCURRENCY_LIMIT = 5   // max simultaneous API calls
 - **Paths that do NOT evict immediately**: `switchBudget`'s slow path and infra-error drops call `connectionPool.shutdownConnection(sessionId)` without `{ evict: true }`, so the MCP session's transport survives a budget switch or a transient network error while the pool entry is recycled. If the client never comes back, the orphan sweep above tears the transport down after one idle window; before #530 such a session lived until the process exited.
 - **Behavior change**: the effective idle window is now exactly the single configured value, not `min(httpServer, pool)`. Before this consolidation the httpServer table defaulted to 2 minutes and the pool to 5, so the two clocks could disagree and a session could be alive in one table and dead in the other.
 
+### Read Freshness
+
+A session keeps the budget copy it loaded when it opened. Before a read, `withActualApi` pulls changes from the Actual server (`api.sync()`) if the loaded budget has not been pulled in the last 30 seconds (`src/lib/read-refresh.ts`), so a change made in the web app or by an importer shows up within that window. If the pull fails, a warning is logged and the read answers from the local copy.
+
 ---
 
 ## Technology Stack & Dependencies
