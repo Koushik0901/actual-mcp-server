@@ -518,6 +518,8 @@ The script refuses unless the argument has the tag form, a published release (no
 
 A start script reads the file `RELEASE` and runs only the image of that release, after checking its labels. `sh deploy-release.sh --status` shows the release in force, its commit, and the image and release label each running container carries. `sh deploy-release.sh --rollback` returns to the release in force before the last deploy; it can only go to a release that was deployed before. `releases.log` in the same folder records each deploy and rollback. The three newest release images are kept.
 
+**Fork CI.** In a fork, `ci-cd.yml` skips the Docker image build and everything after it (publish, npm, registry), because the registry secrets exist only upstream; its tests still run. `.github/workflows/fork-upstream-check.yml` runs weekly in the fork, compares `develop` with upstream's, and opens or updates one issue when upstream has commits or a release the fork lacks. It changes no branch: bring the changes in by rebasing the fork's own commits onto upstream's `develop`, because upstream has rewritten its history before.
+
 **Limits.** This stops a branch, a commit or an untested build from being deployed by the normal route. It does not stop someone with root on the server from running another image by hand. The checks run on GitHub, not on the server, and a release whose checks passed is trusted. The GitHub release page is read without a token, so the script needs outbound access to `api.github.com` and `github.com`.
 
 ## Kubernetes

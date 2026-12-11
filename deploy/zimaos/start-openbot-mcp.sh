@@ -33,6 +33,7 @@ docker network inspect finance-mcp >/dev/null 2>&1 || docker network create --in
 
 # The second secrets file is sourced last, so its token replaces the shared one.
 docker run -d --name actual-mcp-openbot --restart unless-stopped \
+  --label dev.quenary.tugtainer.auto_update=false \
   --log-driver none \
   --network actual_default \
   --tmpfs /app/logs \

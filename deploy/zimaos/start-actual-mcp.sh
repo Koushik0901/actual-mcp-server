@@ -26,6 +26,7 @@ docker rm -f actual-mcp >/dev/null 2>&1 || true
 # Secrets are mounted read-only and sourced inside the container, never passed via -e or --env-file.
 # Logging is off because tool results contain financial data.
 docker run -d --name actual-mcp --restart unless-stopped \
+  --label dev.quenary.tugtainer.auto_update=false \
   --log-driver none \
   --network actual_default \
   -p 127.0.0.1:3600:3600 \

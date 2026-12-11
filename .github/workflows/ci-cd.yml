@@ -633,7 +633,10 @@ jobs:
     environment: docker
     timeout-minutes: 20
     needs: [version, lint, test, docker-e2e, validate-short-description]
+    # Fork: the Docker Hub secrets exist only upstream, so the image build and everything after it
+    # (publish, npm, registry) is skipped elsewhere instead of failing at the registry login.
     if: |
+      github.repository == 'agigante80/actual-mcp-server' &&
       always() &&
       needs.version.result == 'success' &&
       needs.lint.result == 'success' &&
