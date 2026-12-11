@@ -4,7 +4,7 @@
 // flip, because that code published the 85 legacy tools when the variable was unset.
 //
 // What this proves, and why each part exists:
-//   - the three surfaces list what they promise (16 compact, 88 legacy, both), and the default
+//   - the three surfaces list what they promise (16 compact, 93 legacy, both), and the default
 //     is read from the REAL built entrypoint with the variable unset, not from a parameter;
 //   - MCP_TOOLSETS=chat and MCP_TOOLS work in compact names (ticket decisions R1, R2): the chat
 //     preset lists six tools, and each ACTION stays refused per legacy operation, naming the
@@ -125,9 +125,9 @@ await check('the built entrypoint with MCP_TOOL_SURFACE unset lists exactly the 
   assert.ok(names.every((n) => !n.startsWith('actual_')));
 });
 
-await check('NEGATIVE: MCP_TOOL_SURFACE=legacy on the built entrypoint lists 88 actual_ tools and no compact one', async () => {
+await check('NEGATIVE: MCP_TOOL_SURFACE=legacy on the built entrypoint lists 93 actual_ tools and no compact one', async () => {
   const names = await stdioList({ MCP_TOOL_SURFACE: 'legacy' });
-  assert.strictEqual(names.length, 88);
+  assert.strictEqual(names.length, 93);
   assert.ok(names.every((n) => n.startsWith('actual_')));
   assert.ok(!names.includes('get_context'));
 });
@@ -153,16 +153,16 @@ await check('the config schema default for MCP_TOOL_SURFACE is compact', async (
   assert.strictEqual(r.data.MCP_TOOL_SURFACE, 'compact');
 });
 
-await check('compact lists the 16 compact tools, legacy lists 88, all lists both (104)', async () => {
+await check('compact lists the 16 compact tools, legacy lists 93, all lists both (109)', async () => {
   await init({ surface: 'compact' });
   assert.deepStrictEqual(manager.getPublishedToolNames(), COMPACT_NAMES);
   await init({ surface: 'legacy' });
   const legacy = manager.getPublishedToolNames();
-  assert.strictEqual(legacy.length, 88);
+  assert.strictEqual(legacy.length, 93);
   assert.ok(legacy.every((n) => n.startsWith('actual_')));
   await init({ surface: 'all' });
   const all = manager.getPublishedToolNames();
-  assert.strictEqual(all.length, 104);
+  assert.strictEqual(all.length, 109);
   sameSet(all, [...legacy, ...COMPACT_NAMES]);
 });
 

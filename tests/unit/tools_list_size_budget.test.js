@@ -129,7 +129,9 @@ for (const k of ['MCP_TOOLSETS', 'MCP_TOOLS', 'MCP_READ_ONLY', 'MCP_TOOL_SURFACE
 // Fork addition: 3 analytics ops + analyze_household compact tool (fork addition). The default legacy list
 // is now 131,317 bytes (127,572 before, 3,745 added by actual_analytics_card_forecast, _net_worth and
 // _household_split); the ceiling is that plus 8. The per-tool ceiling is unchanged (heaviest entry 3,893).
-const TOTAL_CEILING = 131325;
+// Fork addition: 5 more analytics ops (review queue, compare periods, cashflow forecast, subscription audit,
+// reconcile). The default legacy list is now 138,517 bytes (131,317 before, 7,200 added); the ceiling is that plus 8.
+const TOTAL_CEILING = 138525;
 const PER_TOOL_CEILING = 4090;
 // #840: the legacy ceiling WITH the experimental feature budget_automations enabled. The default
 // list is unchanged (TOTAL_CEILING above is not raised); enabling the feature adds one tool,
@@ -155,7 +157,9 @@ const PER_TOOL_CEILING = 4090;
 // bytes (135,771 before, 514 added); the ceiling is that plus 8.
 // Fork addition: 3 analytics ops (fork addition). With the feature on: 92 tools, 140,030 bytes
 // (136,285 before, 3,745 added); the ceiling is that plus 8.
-const EXPERIMENTAL_TOTAL_CEILING = 140038;
+// Fork addition: 5 more analytics ops. With the feature on: 98 tools, 147,230 bytes (140,030 before, 7,200 added);
+// the ceiling is that plus 8.
+const EXPERIMENTAL_TOTAL_CEILING = 147238;
 // The ceiling for the compact tools COMBINED (what the `compact` surface lists; the design
 // record plans 15). The per-tool ceiling above applies to each compact entry unchanged. The
 // `all` surface lists both, so its budget is the sum of the two ceilings, never a third number.
@@ -177,7 +181,9 @@ const EXPERIMENTAL_TOTAL_CEILING = 140038;
 // Fork addition: 3 analytics ops + analyze_household compact tool (fork addition). The sixteen-tool compact
 // total with the feature published measures 48,599 bytes (46,271 before, 2,328 added, all in the new
 // analyze_household entry, under the per-tool ceiling); the ceiling is that plus 8.
-const COMPACT_TOTAL_CEILING = 48607;
+// Fork addition: 5 more modes of analyze_household. With the feature published the compact total measures
+// 49,969 bytes (48,599 before, 1,370 added, all in the analyze_household entry); the ceiling is that plus 8.
+const COMPACT_TOTAL_CEILING = 49977;
 
 const sizeOf = (value) => Buffer.byteLength(JSON.stringify(value));
 

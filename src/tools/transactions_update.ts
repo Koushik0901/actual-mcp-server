@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ToolDefinition } from '../../types/tool.d.js';
 import adapter from '../lib/actual-adapter.js';
-import { CommonSchemas, TX_UPDATE_NEEDS_A_FIELD, hasFieldToChange } from '../lib/schemas/common.js';
+import { CommonSchemas, TX_UPDATE_NEEDS_A_FIELD, TxExpectedSchema, hasFieldToChange } from '../lib/schemas/common.js';
 
 const InputSchema = z.object({
   // #380: REQUIRED, and typed. It was `.optional()` with the describe "optional for smoke
@@ -44,6 +44,8 @@ const InputSchema = z.object({
     .describe('Fields to update'),
   // #874: opt-in to upstream's behaviour (a new counterpart row) when the other account may already hold it.
   create_counterpart: z.boolean().optional().describe('true: add the transfer row anyway'),
+  // Compare and set: refuse the update when the transaction no longer has what the caller read.
+  expected: TxExpectedSchema.optional().describe('Category and/or notes you read; the update is refused if the transaction has changed since'),
 });
 
 
@@ -56,11 +58,12 @@ const tool: ToolDefinition = {
     'The parent\'s own category is cleared; a child that names no category inherits it. ' +
     'An unknown payee or category id is refused and nothing is changed. ' +
     'On a split, changing the parent amount or a child amount alone is refused unless the children still sum to the parent; send subtransactions instead. ' +
-    'A transfer payee is refused when its account already has an unlinked row of the opposite amount within 7 days, since a second row would be added there; create_counterpart: true adds it anyway.',
+    'A transfer payee is refused when its account already has an unlinked row of the opposite amount within 7 days, since a second row would be added there; create_counterpart: true adds it anyway. ' +
+    'Pass expected: { category?, notes? } with the values you read to refuse the update, with nothing changed, if someone else changed the transaction since.',
   inputSchema: InputSchema,
   call: async (args: unknown, _meta?: unknown) => {
     const input = InputSchema.parse(args || {});
-    const split = (await adapter.updateTransaction(input.id, input.fields, { createCounterpart: input.create_counterpart }))?.split;
+    const split = (await adapter.updateTransaction(input.id, input.fields, { createCounterpart: input.create_counterpart, expected: input.expected }))?.split;
     // #489: name the children only when a split was CREATED, so the common edit keeps its shape.
     return split ? { success: true, split } : { success: true };
   },

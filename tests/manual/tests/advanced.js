@@ -571,6 +571,42 @@ export async function advancedTests(client, context, opts = {}) {
       fail(`analyze_household household_split: expected amountsIn "cents" and unmatchedCategories, got ${JSON.stringify(sp).slice(0, 160)}`);
     }
     await refused({ mode: "household_split", month: "2026-13" }, /month|YYYY-MM/, "analyze_household household_split with month 2026-13");
+
+    const queue = await callTool("analyze_household", { mode: "review_queue", max_groups: 5 });
+    const q = queue?.result ?? queue;
+    if (q?.amountsIn === "cents" && Array.isArray(q?.groups)) console.log("  ✓ analyze_household review_queue: groups returned");
+    else fail(`analyze_household review_queue: expected amountsIn "cents" and groups, got ${JSON.stringify(q).slice(0, 120)}`);
+    await refused({ mode: "review_queue", max_groups: 0 }, /max_groups|maxGroups/, "analyze_household review_queue with max_groups 0");
+
+    const cmp = await callTool("analyze_household", { mode: "compare_periods" });
+    const c = cmp?.result ?? cmp;
+    if (c?.amountsIn === "cents" && Array.isArray(c?.categories)) console.log("  ✓ analyze_household compare_periods: categories returned");
+    else fail(`analyze_household compare_periods: expected amountsIn "cents" and categories, got ${JSON.stringify(c).slice(0, 120)}`);
+    await refused({ mode: "compare_periods", month: "2026-13" }, /month|YYYY-MM/, "analyze_household compare_periods with month 2026-13");
+
+    const flow = await callTool("analyze_household", { mode: "cashflow_forecast" });
+    const fl = flow?.result ?? flow;
+    if (fl?.amountsIn === "cents" && typeof fl?.projectedMonthEnd === "number") console.log("  ✓ analyze_household cashflow_forecast: projection returned");
+    else fail(`analyze_household cashflow_forecast: expected amountsIn "cents" and projectedMonthEnd, got ${JSON.stringify(fl).slice(0, 120)}`);
+    await refused({ mode: "cashflow_forecast", history_months: 0 }, /history_months|historyMonths/, "analyze_household cashflow_forecast with history_months 0");
+
+    const subs = await callTool("analyze_household", { mode: "subscription_audit" });
+    const su = subs?.result ?? subs;
+    if (su?.amountsIn === "cents" && Array.isArray(su?.subscriptions)) console.log("  ✓ analyze_household subscription_audit: subscriptions returned");
+    else fail(`analyze_household subscription_audit: expected amountsIn "cents" and subscriptions, got ${JSON.stringify(su).slice(0, 120)}`);
+    await refused({ mode: "subscription_audit", months: 3 }, /months/, "analyze_household subscription_audit with an unknown parameter");
+
+    const acctsForRecon = await callTool("list_entities", { type: "account" });
+    const reconAcct = (Array.isArray(acctsForRecon) ? acctsForRecon : (acctsForRecon?.result ?? [])).find((a) => a?.id && !a?.closed)?.id;
+    if (!reconAcct) {
+      skip("skip: no open account in the budget; analyze_household reconcile not exercised");
+    } else {
+      const rec = await callTool("analyze_household", { mode: "reconcile", account_id: reconAcct, as_of: "2018-01-01", statement_balance: 0 });
+      const r = rec?.result ?? rec;
+      if (r?.amountsIn === "cents" && typeof r?.difference === "number") console.log("  ✓ analyze_household reconcile: difference returned");
+      else fail(`analyze_household reconcile: expected amountsIn "cents" and difference, got ${JSON.stringify(r).slice(0, 120)}`);
+      await refused({ mode: "reconcile", account_id: reconAcct, as_of: "2018-01-01" }, /statement_balance/, "analyze_household reconcile without statement_balance");
+    }
   } catch (err) {
     fail(`analyze_household test error: ${err.message}`);
   }

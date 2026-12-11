@@ -3,7 +3,7 @@
  * 
  * Common validation schemas used across MCP tools for Actual Budget.
  * These schemas provide consistent validation, better error messages,
- * and reduce duplication across the 92 tool definitions.
+ * and reduce duplication across the 97 tool definitions.
  */
 
 import { z } from 'zod';
@@ -406,6 +406,20 @@ export const TX_UPDATE_NOT_NULL_KEYS = ['account', 'date', 'amount'] as const;
 
 /** The refusal for an update that changes nothing (#815). One text for the compact and legacy tools. */
 export const TX_UPDATE_NEEDS_A_FIELD = 'update needs at least one field to change besides id';
+
+/**
+ * What a caller read before editing a transaction, so the update can be refused if the row changed
+ * in the meantime (compare and set). Only `category` and `notes` can be checked. A key that is
+ * present must match the stored value; null matches no category, and null or an empty string
+ * matches empty notes. An object with no key is refused.
+ */
+export const TxExpectedSchema = z
+  .object({
+    category: z.string().nullable().optional().describe('Category id the transaction has now; null if none'),
+    notes: z.string().nullable().optional().describe('Notes the transaction has now; null or "" if none'),
+  })
+  .strict()
+  .refine((v) => v.category !== undefined || v.notes !== undefined, { message: 'expected needs category or notes' });
 
 /**
  * True when some key other than `except` holds a value that is not undefined (#815). A key set to

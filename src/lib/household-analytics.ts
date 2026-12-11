@@ -16,6 +16,7 @@ import { postingRows } from './financial-analysis.js';
 
 /** One posted transaction, flattened with the names the calculations need. */
 export interface AnalyticsRow {
+  id: string;
   date: string; // YYYY-MM-DD
   amount: number; // cents
   accountId: string;
@@ -86,6 +87,7 @@ export function rowsFromSnapshot(snapshot: FinancialAnalysisSnapshot): Analytics
     const account = accounts.get(t.account);
     const category = t.category ? categories.get(t.category) : undefined;
     rows.push({
+      id: t.id,
       date: t.date,
       amount: t.amount,
       accountId: t.account,
@@ -106,23 +108,23 @@ export function rowsFromSnapshot(snapshot: FinancialAnalysisSnapshot): Analytics
  * of your own budget accounts. Refunds (positive amounts in an expense category) count against
  * spending.
  */
-function isSpending(r: AnalyticsRow): boolean {
+export function isSpending(r: AnalyticsRow): boolean {
   if (r.offbudget || r.isIncome) return false;
   if (r.isTransfer && !r.category) return false;
   if (!r.category && r.amount >= 0) return false;
   return true;
 }
 
-function median(xs: number[]): number {
+export function median(xs: number[]): number {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   return s.length % 2 ? (s[mid] as number) : Math.round(((s[mid - 1] as number) + (s[mid] as number)) / 2);
 }
 
-const daysBetween = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+export const daysBetween = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
-interface RecurringCharge {
+export interface RecurringCharge {
   payee: string;
   cadence: 'weekly' | 'biweekly' | 'monthly' | 'yearly' | 'irregular';
   typicalAmount: number;
@@ -133,12 +135,14 @@ interface RecurringCharge {
 /**
  * Charges that repeat at a steady interval with a similar amount, plus anything tagged
  * #subscription. Needs `minOccurrences` charges in distinct months (or weeks for weekly cadence).
- * Only the forecast needs it, so it is not exported.
+ * `direction` 'out' (default) looks at spending, 'in' at money arriving in on-budget accounts
+ * (a salary); amounts in the result are positive either way.
  */
-function detectRecurring(rows: AnalyticsRow[], today: string, minOccurrences = 3): RecurringCharge[] {
+export function detectRecurring(rows: AnalyticsRow[], today: string, minOccurrences = 3, direction: 'out' | 'in' = 'out'): RecurringCharge[] {
   const byPayee = new Map<string, AnalyticsRow[]>();
   for (const r of rows) {
-    if (!isSpending(r) || r.amount >= 0 || !r.payee) continue;
+    if (!r.payee) continue;
+    if (direction === 'out' ? !isSpending(r) || r.amount >= 0 : r.offbudget || r.isTransfer || r.amount <= 0) continue;
     byPayee.set(r.payee, [...(byPayee.get(r.payee) || []), r]);
   }
   const out: Array<RecurringCharge & { monthlyCost: number }> = [];
@@ -146,7 +150,7 @@ function detectRecurring(rows: AnalyticsRow[], today: string, minOccurrences = 3
     list.sort((x, y) => x.date.localeCompare(y.date));
     const tagged = list.some((r) => /#subscription\b/.test(r.notes || ''));
     if (list.length < minOccurrences && !tagged) continue;
-    const amounts = list.map((r) => -r.amount);
+    const amounts = list.map((r) => Math.abs(r.amount));
     const typical = median(amounts);
     const steady = amounts.filter((a) => Math.abs(a - typical) <= Math.max(0.35 * typical, 100)).length / amounts.length >= 0.7;
     const gaps = list.slice(1).map((r, i) => daysBetween((list[i] as AnalyticsRow).date, r.date)).filter((g) => g > 0);

@@ -124,12 +124,12 @@ npx actual-mcp-server --http
 ## Verify your setup
 
 1. In a new conversation in your client, ask: "List my Actual Budget accounts and their balances." You should get your accounts back.
-2. Over HTTP, `tools/list` should return **16 tools over 92 operations** (the default compact surface; 88 is the legacy surface under `MCP_TOOL_SURFACE=legacy`). The count comes from that HTTP check: the stdio `initialize` probe lists no tools.
+2. Over HTTP, `tools/list` should return **16 tools over 97 operations** (the default compact surface; 88 is the legacy surface under `MCP_TOOL_SURFACE=legacy`). The count comes from that HTTP check: the stdio `initialize` probe lists no tools.
 3. For a stdio client, check the server by hand before blaming the client: send one `initialize` request and look for `serverInfo` in the reply. The command is in [verify your setup](docs/guides/clients/README.md#verify) in the client guide.
 
 ## Under the hood
 
-**16 tools over 92 operations** covering accounts, transactions, budgets, rules, schedules and more, over stdio or HTTP, with Bearer token or OIDC auth, per-user budget access, up to 15 concurrent sessions, and automatic retry of transient Actual errors (3 attempts, exponential backoff; deletes and merges are never retried).
+**16 tools over 97 operations** covering accounts, transactions, budgets, rules, schedules and more, over stdio or HTTP, with Bearer token or OIDC auth, per-user budget access, up to 15 concurrent sessions, and automatic retry of transient Actual errors (3 attempts, exponential backoff; deletes and merges are never retried).
 
 ## Privacy
 
@@ -158,7 +158,7 @@ Amounts are integer cents and dates are `YYYY-MM-DD` strings. Each tool takes an
 ### Reports
 
 - **`summarize_transactions`**: Total spending and income by category, payee, account or month, find recurring expenses and read account balances. Example prompt: "How much did I spend on groceries each month this year?"
-- **`analyze_household`**: Forecast a credit card bill, show month-end net worth and split shared household costs with a partner. Example prompt: "What will my credit card bill be this month?"
+- **`analyze_household`**: Forecast a credit card bill or month-end cash, show net worth, split shared costs, list transactions to review, compare months, audit subscriptions and reconcile a statement. Example prompt: "What will my credit card bill be this month?"
 
 ### Budget months
 
@@ -183,7 +183,7 @@ Amounts are integer cents and dates are `YYYY-MM-DD` strings. Each tool takes an
 
 ### Reducing the tool surface
 
-By default the server serves 16 tools over 92 operations (the compact surface, `MCP_TOOL_SURFACE=compact`). Set `MCP_TOOL_SURFACE=legacy` to publish the 88 `actual_*` tools instead; the toolset names and counts in the table below are operations, and a compact tool is listed when at least one operation behind it is selected. A call to an operation a toolset leaves out is refused naming `MCP_TOOLSETS`. Four experimental operations need `MCP_EXPERIMENTAL=budget_automations`.
+By default the server serves 16 tools over 97 operations (the compact surface, `MCP_TOOL_SURFACE=compact`). Set `MCP_TOOL_SURFACE=legacy` to publish the 88 `actual_*` tools instead; the toolset names and counts in the table below are operations, and a compact tool is listed when at least one operation behind it is selected. A call to an operation a toolset leaves out is refused naming `MCP_TOOLSETS`. Four experimental operations need `MCP_EXPERIMENTAL=budget_automations`.
 
 <!-- BEGIN GENERATED: tools-summary -->
 <!-- Generated from dist/src/lib/toolsets.js by `npm run docs:gen`. Do not edit. -->
@@ -191,7 +191,7 @@ By default the server serves 16 tools over 92 operations (the compact surface, `
 |---------|-------|----------|
 | `context` | 14 | Orientation, lookups and server information |
 | `transactions` | 14 | Transaction reads, create, update, delete, import and transfers |
-| `analysis` | 10 | Summaries, aggregates and balances |
+| `analysis` | 15 | Summaries, aggregates and balances |
 | `budget` | 14 | Budget months, amounts, carryover, holds, transfers, batch updates and notes |
 | `rules` | 7 | Rules and payee rules, including `actual_rules_create_batch` |
 | `schedules` | 5 | Scheduled transactions |
@@ -203,7 +203,7 @@ On the default compact surface the `chat` preset publishes 6 tools: `get_context
 
 With `MCP_TOOL_SURFACE=legacy` the `chat` preset publishes 16 tools: `actual_get_context`, `actual_query_run`, `actual_transactions_update_batch`, `actual_budget_updates_batch`, `actual_rules_create_batch`, `actual_transactions_create`, `actual_transactions_update`, `actual_transactions_delete`, `actual_rules_create`, `actual_budgets_transfer`, `actual_budgets_set_amount`, `actual_budgets_get_month`, `actual_budgets_get_months`, `actual_server_info`, `actual_server_get_version` and `actual_preferences_get`.
 
-`MCP_READ_ONLY=true` publishes 7 compact tools (`get_context`, `list_entities`, `search_transactions`, `summarize_transactions`, `list_budget_months`, `run_query` and `analyze_household`); every tool that can write is hidden whole. With `MCP_TOOL_SURFACE=legacy` it hides and refuses 51 write-capable tools and leaves 40 published.
+`MCP_READ_ONLY=true` publishes 7 compact tools (`get_context`, `list_entities`, `search_transactions`, `summarize_transactions`, `list_budget_months`, `run_query` and `analyze_household`); every tool that can write is hidden whole. With `MCP_TOOL_SURFACE=legacy` it hides and refuses 51 write-capable tools and leaves 45 published.
 <!-- END GENERATED: tools-summary -->
 
 How large the `tools/list` response is for each choice, so you can pick for a small tool budget:
@@ -212,12 +212,12 @@ How large the `tools/list` response is for each choice, so you can pick for a sm
 <!-- Generated from scripts/docs/tools-list-sizes.json by `npm run docs:gen`. Do not edit. -->
 | Configuration | Tools | `tools/list` bytes | KiB |
 |---------------|-------|--------------------|-----|
-| Compact surface (default) | 16 | 47008 | 45.9 |
+| Compact surface (default) | 16 | 48378 | 47.2 |
 | Compact, `MCP_TOOLSETS=chat` | 6 | 14639 | 14.3 |
-| Compact, `MCP_READ_ONLY=true` | 7 | 20535 | 20.1 |
-| `MCP_TOOL_SURFACE=legacy` | 88 | 131317 | 128.2 |
-| Legacy, `MCP_TOOLSETS=chat` | 16 | 29750 | 29.1 |
-| Legacy, `MCP_READ_ONLY=true` | 40 | 49987 | 48.8 |
+| Compact, `MCP_READ_ONLY=true` | 7 | 21905 | 21.4 |
+| `MCP_TOOL_SURFACE=legacy` | 93 | 138517 | 135.3 |
+| Legacy, `MCP_TOOLSETS=chat` | 16 | 30819 | 30.1 |
+| Legacy, `MCP_READ_ONLY=true` | 45 | 56118 | 54.8 |
 
 Measured offline, as the server builds the list (the bytes of the `tools/list` result, not an estimate); reproduce with `node scripts/measure-tools-list-size.mjs`.
 <!-- END GENERATED: capabilities-sizes -->

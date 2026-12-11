@@ -21,7 +21,7 @@ WHAT IT TESTS
   Phase 9b: Notes                   (4 operations)
   Phase 9c: Preferences              (1 operation)
   Phase 9d: Export / Import          (2 operations)
-  Phase 9e: Household Analytics      (3 operations)
+  Phase 9e: Household Analytics      (8 operations)
   Phase 10:  Session Management      (2 operations, legacy or all surface only)
   Phase 11:  Concurrency             (optional, skipped by default)
   Phase 12:  Full Cleanup            (non-blocking)
@@ -280,7 +280,7 @@ as skipped.
 
 ---
 
-**Phase 9e: Household Analytics (3 operations, read-only):**
+**Phase 9e: Household Analytics (8 operations, read-only):**
 
 - analyze_household, mode: "card_forecast"
   Input: { mode: "card_forecast", account_id: "{txn_acct_id}", history_months: 6 }
@@ -302,6 +302,36 @@ as skipped.
     unmatched partner category listed in unmatchedCategories rather than counted silently.
   Negative: call with { mode: "household_split", month: "2026-13" }
     Expect: rejected with a validation error naming month (use YYYY-MM).
+
+- analyze_household, mode: "review_queue"
+  Input: { mode: "review_queue", max_groups: 5 }
+  Positive: expect amountsIn "cents", pendingTransactions, and groups (payee, count, totalCents, ids).
+  Negative: call with { mode: "review_queue", max_groups: 0 }
+    Expect: rejected with a validation error naming max_groups.
+
+- analyze_household, mode: "compare_periods"
+  Input: { mode: "compare_periods", against: "average_3" }
+  Positive: expect amountsIn "cents", totals, and categories with thisMonth, baseline and delta.
+  Negative: call with { mode: "compare_periods", month: "2026-13" }
+    Expect: rejected with a validation error naming month (use YYYY-MM).
+
+- analyze_household, mode: "cashflow_forecast"
+  Input: { mode: "cashflow_forecast", history_months: 3 }
+  Positive: expect amountsIn "cents", budgetBalanceNow and projectedMonthEnd as numbers.
+  Negative: call with { mode: "cashflow_forecast", history_months: 0 }
+    Expect: rejected with a validation error naming history_months.
+
+- analyze_household, mode: "subscription_audit"
+  Input: { mode: "subscription_audit" }
+  Positive: expect amountsIn "cents", a subscriptions array and activeMonthlyTotal.
+  Negative: call with { mode: "subscription_audit", months: 3 }
+    Expect: rejected, naming the parameter months.
+
+- analyze_household, mode: "reconcile"
+  Input: { mode: "reconcile", account_id: "{txn_acct_id}", as_of: "2018-01-01", statement_balance: 0 }
+  Positive: expect amountsIn "cents", actualBalance, difference and status.
+  Negative: call with { mode: "reconcile", account_id: "{txn_acct_id}", as_of: "2018-01-01" }
+    Expect: rejected with "required for mode: reconcile" naming statement_balance.
 
 ---
 
@@ -385,7 +415,7 @@ PROMPT 3 (Advanced):
   Phase 9b Notes:                      X / 4   (X / 2 when category_automations and set_automations were skipped)
   Phase 9c Preferences:                X / 1
   Phase 9d Export / Import:            X / 2
-  Phase 9e Household Analytics:        X / 3
+  Phase 9e Household Analytics:        X / 8
   Phase 10 Session Management:        X / 2
   Phase 11 Concurrency:               Skipped / Ran (X/10)
 

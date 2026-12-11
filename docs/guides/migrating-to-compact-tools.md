@@ -21,6 +21,11 @@ On `manage_accounts` and `manage_categories`, `entity` is required for `create`,
 | `actual_analytics_card_forecast` | `analyze_household` (`mode: "card_forecast"`) | `account_id` is sent as `accountId`; `history_months` is sent as `historyMonths` |
 | `actual_analytics_net_worth` | `analyze_household` (`mode: "net_worth"`) | none |
 | `actual_analytics_household_split` | `analyze_household` (`mode: "household_split"`) | `shared_categories` is sent as `sharedCategories`; `partner_category` is sent as `partnerCategory` |
+| `actual_analytics_review_queue` | `analyze_household` (`mode: "review_queue"`) | `max_groups` is sent as `maxGroups`; `max_ids_per_group` is sent as `maxIdsPerGroup` |
+| `actual_analytics_compare_periods` | `analyze_household` (`mode: "compare_periods"`) | none |
+| `actual_analytics_cashflow_forecast` | `analyze_household` (`mode: "cashflow_forecast"`) | `history_months` is sent as `historyMonths` |
+| `actual_analytics_subscription_audit` | `analyze_household` (`mode: "subscription_audit"`) | none |
+| `actual_analytics_reconcile` | `analyze_household` (`mode: "reconcile"`) | `account_id` is sent as `accountId`; `as_of` is sent as `asOf`; `statement_balance` is sent as `statementBalance` |
 | `actual_accounts_close` | `manage_accounts` (`action: "close"`) | `transfer_account_id` is sent as `transferAccountId`; `transfer_category_id` is sent as `transferCategoryId`; `entity` is not forwarded |
 | `actual_accounts_create` | `manage_accounts` (`action: "create"`) | `entity` is not forwarded |
 | `actual_accounts_delete` | `manage_accounts` (`action: "delete"`) | `entity` is not forwarded |

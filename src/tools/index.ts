@@ -5,6 +5,11 @@ export { default as recurring_expenses_summary } from './recurring_expenses_summ
 export { default as analytics_card_forecast } from './analytics_card_forecast.js';
 export { default as analytics_net_worth } from './analytics_net_worth.js';
 export { default as analytics_household_split } from './analytics_household_split.js';
+export { default as analytics_review_queue } from './analytics_review_queue.js';
+export { default as analytics_compare_periods } from './analytics_compare_periods.js';
+export { default as analytics_cashflow_forecast } from './analytics_cashflow_forecast.js';
+export { default as analytics_subscription_audit } from './analytics_subscription_audit.js';
+export { default as analytics_reconcile } from './analytics_reconcile.js';
 export { default as accounts_close } from './accounts_close.js';
 export { default as accounts_create } from './accounts_create.js';
 export { default as accounts_delete } from './accounts_delete.js';

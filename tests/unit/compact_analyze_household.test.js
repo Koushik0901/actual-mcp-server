@@ -96,7 +96,7 @@ await check('published schema: flat object, mode required, every property descri
   assert.strictEqual(js.oneOf, undefined);
   assert.strictEqual(js.anyOf, undefined);
   assert.deepStrictEqual(js.required, ['mode']);
-  assert.deepStrictEqual(js.properties.mode.enum, ['card_forecast', 'net_worth', 'household_split']);
+  assert.deepStrictEqual(js.properties.mode.enum, ['card_forecast', 'net_worth', 'household_split', 'review_queue', 'compare_periods', 'cashflow_forecast', 'subscription_audit', 'reconcile']);
   for (const [k, v] of Object.entries(js.properties)) {
     if (k === 'mode') continue;
     assert.ok(v.description, `${k} has no description`);
@@ -107,8 +107,8 @@ await check('description: names every mode, the returns, and no legacy name', ()
   assert.ok(!/actual_/.test(spec.description));
   assert.ok(!spec.description.includes('Read-only'), 'does not restate the readOnlyHint annotation');
 });
-await check('compactLegacyNames covers the three targets, none write-capable', () => {
-  assert.deepStrictEqual([...compactLegacyNames(spec)].sort(), ['actual_analytics_card_forecast', 'actual_analytics_household_split', 'actual_analytics_net_worth']);
+await check('compactLegacyNames covers the eight targets, none write-capable', () => {
+  assert.deepStrictEqual([...compactLegacyNames(spec)].sort(), ['actual_analytics_card_forecast', 'actual_analytics_cashflow_forecast', 'actual_analytics_compare_periods', 'actual_analytics_household_split', 'actual_analytics_net_worth', 'actual_analytics_reconcile', 'actual_analytics_review_queue', 'actual_analytics_subscription_audit']);
   for (const n of compactLegacyNames(spec)) assert.ok(!WRITE_CAPABLE.has(n), `${n} must not be write-capable`);
 });
 await check('annotations: the compact tool is read-only', () => {

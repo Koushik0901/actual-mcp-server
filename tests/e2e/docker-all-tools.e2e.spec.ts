@@ -6110,6 +6110,22 @@ test.describe('legacy smoke (MCP_TOOL_SURFACE=all)', () => {
     expect(await refusal(() => mcp.call('actual_analytics_household_split', { month: 'last month' }))).toMatch(/YYYY-MM|month/);
   });
 
+  test('actual_analytics_review_queue, _compare_periods, _cashflow_forecast, _subscription_audit and _reconcile - answer in cents and refuse bad input', async ({ mcp, makeAccount, makeTransaction }) => {
+    const account = await makeAccount();
+    await makeTransaction({ account, amount: -2500, date: '2018-06-02', notes: 'legacy queue #review' });
+    expect(((await mcp.call('actual_analytics_review_queue', { maxGroups: 200 })) as any).pendingTransactions).toBeGreaterThanOrEqual(1);
+    expect(await refusal(() => mcp.call('actual_analytics_review_queue', { maxGroups: 0 }))).toMatch(/maxGroups/);
+    expect(((await mcp.call('actual_analytics_compare_periods', { against: 'average_3' })) as any).amountsIn).toBe('cents');
+    expect(await refusal(() => mcp.call('actual_analytics_compare_periods', { month: '2026-13' }))).toMatch(/YYYY-MM|month/);
+    expect(typeof ((await mcp.call('actual_analytics_cashflow_forecast', { historyMonths: 3 })) as any).projectedMonthEnd).toBe('number');
+    expect(await refusal(() => mcp.call('actual_analytics_cashflow_forecast', { historyMonths: 0 }))).toMatch(/historyMonths/);
+    expect(Array.isArray(((await mcp.call('actual_analytics_subscription_audit', {})) as any).subscriptions)).toBe(true);
+    expect(await refusal(() => mcp.call('actual_analytics_subscription_audit', { months: 3 }))).toMatch(/months/);
+    const rec = await mcp.call('actual_analytics_reconcile', { accountId: account.id, asOf: '2018-06-30', statementBalance: -2500 }) as any;
+    expect(rec.status).toBe('matches');
+    expect(await refusal(() => mcp.call('actual_analytics_reconcile', { accountId: account.id, asOf: '30-06-2018', statementBalance: 0 }))).toMatch(/YYYY-MM-DD/);
+  });
+
   test('actual_accounts_list - answers, and its structuredContent validates and equals the text block', async ({ mcp, makeAccount }) => {
     await makeAccount();
     const schema = (await mcp.listTools()).find((t: any) => t.name === 'actual_accounts_list').outputSchema;
@@ -6339,6 +6355,25 @@ test.describe('legacy smoke (MCP_TOOL_SURFACE=all)', () => {
     const row = ((Array.isArray(d) ? d : (d?.result ?? [])) as any[]).find((t: any) => t?.id === txn.id);
     expect(row?.amount).toBe(-5000);
     expect(row?.date).toBe('2018-05-21');
+  });
+
+  // Compare and set: a stale `expected` is refused with nothing changed; a matching one writes.
+  test('actual_transactions_update and _update_batch - ERROR: a stale expected category is refused and nothing changes', async ({ mcp, makeAccount, makeTransaction }) => {
+    const account = await makeAccount();
+    const txn = await makeTransaction({ account, amount: -5000, date: '2018-05-22', notes: 'cas-original' });
+    const single = await refusal(() => mcp.call('actual_transactions_update', { id: txn.id, fields: { notes: 'cas-changed' }, expected: { notes: 'cas-someone-else' } }));
+    expect(single).toMatch(/changed since you read it/);
+    expect(single).toMatch(/Nothing was changed/);
+    const batch = await mcp.call('actual_transactions_update_batch', { updates: [{ id: txn.id, fields: { notes: 'cas-changed' }, expected: { notes: 'cas-someone-else' } }] });
+    expect(batch.failureCount).toBe(1);
+    expect(batch.failed[0].error).toMatch(/changed since you read it/);
+    const d = await mcp.call('search_transactions', { by: 'account', account_id: account.id });
+    const row = ((Array.isArray(d) ? d : (d?.result ?? [])) as any[]).find((t: any) => t?.id === txn.id);
+    expect(row?.notes).toBe('cas-original');
+    await mcp.call('actual_transactions_update', { id: txn.id, fields: { notes: 'cas-changed' }, expected: { notes: 'cas-original' } });
+    const after = await mcp.call('search_transactions', { by: 'account', account_id: account.id });
+    const row2 = ((Array.isArray(after) ? after : (after?.result ?? [])) as any[]).find((t: any) => t?.id === txn.id);
+    expect(row2?.notes).toBe('cas-changed');
   });
 
   // #815: the legacy update tools refuse an empty fields and, in a batch, an unknown key.
@@ -7222,5 +7257,49 @@ test.describe('Docker E2E - compact analyze_household', () => {
     expect(split.amountsIn).toBe('cents');
     expect(split.unmatchedCategories.length).toBeGreaterThanOrEqual(1);
     expect(await refusal(() => mcp.call('analyze_household', { mode: 'household_split', month: '2026-13' }))).toMatch(/month|YYYY-MM/);
+  });
+
+  test('analyze_household review_queue - lists #review transactions grouped by payee and refuses max_groups 0', async ({ mcp, makeAccount, makeTransaction }) => {
+    const account = await makeAccount();
+    await makeTransaction({ account, amount: -4500, date: '2018-06-01', notes: 'e2e queue #review (or Dining?)' });
+    const queue = await mcp.call('analyze_household', { mode: 'review_queue', max_groups: 200 }) as any;
+    expect(queue.amountsIn).toBe('cents');
+    expect(queue.pendingTransactions).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(queue.groups)).toBe(true);
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'review_queue', max_groups: 0 }))).toMatch(/max_groups|maxGroups/);
+  });
+
+  test('analyze_household compare_periods - reports cents and refuses month 2026-13', async ({ mcp }) => {
+    const cmp = await mcp.call('analyze_household', { mode: 'compare_periods', against: 'average_3' }) as any;
+    expect(cmp.amountsIn).toBe('cents');
+    expect(Array.isArray(cmp.categories)).toBe(true);
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'compare_periods', month: '2026-13' }))).toMatch(/month|YYYY-MM/);
+  });
+
+  test('analyze_household cashflow_forecast - reports cents and refuses history_months 0', async ({ mcp }) => {
+    const flow = await mcp.call('analyze_household', { mode: 'cashflow_forecast', history_months: 3 }) as any;
+    expect(flow.amountsIn).toBe('cents');
+    expect(typeof flow.projectedMonthEnd).toBe('number');
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'cashflow_forecast', history_months: 0 }))).toMatch(/history_months|historyMonths/);
+  });
+
+  test('analyze_household subscription_audit - lists subscriptions and refuses an unknown parameter', async ({ mcp }) => {
+    const audit = await mcp.call('analyze_household', { mode: 'subscription_audit' }) as any;
+    expect(audit.amountsIn).toBe('cents');
+    expect(Array.isArray(audit.subscriptions)).toBe(true);
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'subscription_audit', months: 3 }))).toMatch(/months/);
+  });
+
+  test('analyze_household reconcile - compares a balance and refuses a missing statement_balance', async ({ mcp, makeAccount, makeTransaction }) => {
+    const account = await makeAccount();
+    await makeTransaction({ account, amount: -2500, date: '2018-06-02' });
+    const ok = await mcp.call('analyze_household', { mode: 'reconcile', account_id: account.id, as_of: '2018-06-30', statement_balance: -2500 }) as any;
+    expect(ok.amountsIn).toBe('cents');
+    expect(ok.difference).toBe(0);
+    expect(ok.status).toBe('matches');
+    const off = await mcp.call('analyze_household', { mode: 'reconcile', account_id: account.id, as_of: '2018-06-30', statement_balance: 0 }) as any;
+    expect(off.difference).toBe(2500);
+    expect(off.status).toBe('differs');
+    expect(await refusal(() => mcp.call('analyze_household', { mode: 'reconcile', account_id: account.id, as_of: '2018-06-30' }))).toMatch(/statement_balance/);
   });
 });

@@ -3188,6 +3188,22 @@ async function assertNoExistingTransferCounterpart(q: any, id: string, effective
     'To add the new row anyway, pass create_counterpart: true.'
   );
 }
+/** What the caller read before editing: refuse the update if the stored row differs (compare and set). */
+type TxExpected = { category?: string | null; notes?: string | null };
+function assertExpectedHolds(id: string, row: Record<string, unknown> | undefined, expected: TxExpected | undefined): void {
+  if (!expected || !row) return;
+  const short = (v: unknown): string => (typeof v === 'string' ? (v.length > 80 ? `${v.slice(0, 80)}...` : v) : 'none');
+  if (expected.category !== undefined && (row.category ?? null) !== expected.category) {
+    throw new ConflictRefusal(
+      `Transaction "${id}" changed since you read it: its category is now ${row.category ? `"${String(row.category)}"` : 'none'}, not ${expected.category === null ? 'none' : `"${expected.category}"`}. Nothing was changed. Read it again with actual_transactions_get and decide again.`
+    );
+  }
+  if (expected.notes !== undefined && String(row.notes ?? '') !== (expected.notes ?? '')) {
+    throw new ConflictRefusal(
+      `Transaction "${id}" changed since you read it: its notes are now "${short(row.notes)}", not what you expected. Nothing was changed. Read it again with actual_transactions_get and decide again.`
+    );
+  }
+}
 /** The value `fields` sets for a key, else the fallback (a key present with null counts as set). */
 function fieldOr<T>(fields: unknown, key: string, fallback: T): T {
   return fields && typeof fields === 'object' && key in fields ? (fields as Record<string, T>)[key] : fallback;
@@ -3195,7 +3211,7 @@ function fieldOr<T>(fields: unknown, key: string, fallback: T): T {
 export async function updateTransaction(
   id: string,
   fields: Partial<components['schemas']['Transaction']> | unknown,
-  opts: { createCounterpart?: boolean } = {}
+  opts: { createCounterpart?: boolean; expected?: TxExpected } = {}
 ): Promise<{ split?: { parent: string; children: string[] } }> {
   observability.incrementToolCall('actual.transactions.update').catch(() => {});
   // Use write queue to batch concurrent updates in a single budget session
@@ -3229,6 +3245,8 @@ export async function updateTransaction(
       throw new NotFoundRefusal('Transaction', id, 'actual_transactions_get', undefined,
         `Transaction "${id}" not found. Use actual_transactions_get to list transactions.`);
     }
+    // Compare and set: the row must still hold what the caller read. First check after the lookup.
+    assertExpectedHolds(id, rows[0] as unknown as Record<string, unknown>, opts.expected);
     // #743: refuse bad payee input before any other work (pure, read-free).
     assertPayeeFields(fields);
     // #744: an unknown account is refused here, BEFORE resolvePayeeNameInPayload can create a payee.
@@ -3364,7 +3382,7 @@ export async function updateTransaction(
  * passes can still overrun; the check runs between items.
  */
 export async function updateTransactionBatch(
-  updates: Array<{ id: string; fields: Partial<components['schemas']['Transaction']> | unknown; createCounterpart?: boolean }>
+  updates: Array<{ id: string; fields: Partial<components['schemas']['Transaction']> | unknown; createCounterpart?: boolean; expected?: TxExpected }>
 ): Promise<{ succeeded: { id: string }[]; failed: { id: string; error: string }[] }> {
   observability.incrementToolCall('actual.transactions.updateBatch').catch(() => {});
   // All updates share one queueWriteOperation → one init/sync/shutdown cycle (issue #79).
@@ -3407,7 +3425,7 @@ export async function updateTransactionBatch(
     const writtenRows = new Map<string, CounterpartRow>();
     // Audit log: each id's values as they stand now, so a repeated id logs the value the previous item left.
     const auditState = new Map<string, Record<string, unknown>>();
-    for (const [position, { id, fields, createCounterpart }] of updates.entries()) {
+    for (const [position, { id, fields, createCounterpart, expected }] of updates.entries()) {
       if (!existing.has(id)) {
         failed.push({ id, error: `Transaction "${id}" not found. Use actual_transactions_get to list transactions.` });
         continue;
@@ -3417,6 +3435,8 @@ export async function updateTransactionBatch(
         continue;
       }
       try {
+        // Compare and set, against the value this id holds now (an earlier item of the batch may have changed it).
+        assertExpectedHolds(id, { ...(existing.get(id) as unknown as Record<string, unknown>), ...auditState.get(id) }, expected);
         // #743: a refusal here lands this item in failed[] and the rest proceed.
         assertPayeeFields(fields);
         // #744: same for an unknown account (one listing per drain), before any payee creation.

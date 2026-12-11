@@ -260,8 +260,9 @@ await check('NEGATIVE: getExperimentalFeatures() before initialize() fails close
 // 127058 to 127572, compact 44440 to 44680, all 171497 to 172251 (see tools_list_size_budget.test.js).
 // Fork addition: the fork's analytics additions (3 legacy analytics tools + the compact analyze_household)
 // changed every surface on purpose: legacy 127572 to 131317, compact 44680 to 47008, all 172251 to 178324.
-const DEFAULT_BYTES = { legacy: 131317, compact: 47008, all: 178324 };
-const DEFAULT_COUNT = { legacy: 88, compact: 16, all: 104 };
+// Fork addition: five more analytics tools and analyze_household modes: legacy 131317 to 138517, compact 47008 to 48378, all 178324 to 186894.
+const DEFAULT_BYTES = { legacy: 138517, compact: 48378, all: 186894 };
+const DEFAULT_COUNT = { legacy: 93, compact: 16, all: 109 };
 const LIST_ENTITIES_DEFAULT_BYTES = 3900;
 
 async function listEntries(surface, experimental) {
