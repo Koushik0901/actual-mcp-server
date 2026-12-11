@@ -1,7 +1,9 @@
 #!/bin/sh
 # Start the read-only Actual MCP server on ZimaOS (tailnet-only via Tailscale Serve).
 # Code and image live on the internal disk; all data and secrets stay on the Seagate drive.
+# The image is the release named in RELEASE (see release-lib.sh); no other image is started.
 set -eu
+. "$(dirname "$0")/release-lib.sh"
 
 HDD=/media/Seagate-HDD-4T
 DATA_DIR="$HDD/AppData/actual-mcp/data"
@@ -17,6 +19,8 @@ if [ ! -f "$SECRETS" ]; then
   exit 1
 fi
 
+IMAGE=$(release_image) || exit 1
+
 docker rm -f actual-mcp >/dev/null 2>&1 || true
 
 # Secrets are mounted read-only and sourced inside the container, never passed via -e or --env-file.
@@ -31,5 +35,9 @@ docker run -d --name actual-mcp --restart unless-stopped \
   -e MCP_BRIDGE_DATA_DIR=/app/data \
   -v "$DATA_DIR":/app/data \
   -v "$SECRETS":/run/secrets.env:ro \
-  actual-mcp-server:local \
+  "$IMAGE" \
   sh -c 'set -a; . /run/secrets.env; set +a; exec node dist/src/index.js --http'
+
+# Private network shared with OpenBot (no route out of it).
+docker network inspect finance-mcp >/dev/null 2>&1 || docker network create --internal finance-mcp >/dev/null
+docker network connect finance-mcp actual-mcp

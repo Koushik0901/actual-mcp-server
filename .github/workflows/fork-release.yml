@@ -1,0 +1,154 @@
+name: Fork release
+
+# A release of this fork is an annotated tag named fork-vX.Y.Z-N (X.Y.Z is the upstream version the
+# fork is based on, N counts releases on it). Pushing one runs the checks below on exactly the tagged
+# commit; only if every check passes does the workflow publish a GitHub release. The ZimaOS deploy
+# script (deploy/zimaos/deploy-release.sh) deploys a tag only when that release exists and names the
+# same commit, so what runs on the server is always a commit that passed these checks.
+#
+# This is separate from ci-cd.yml, which publishes the upstream project's npm package and Docker
+# images on v* tags. A fork-v* tag does not match that trigger.
+
+on:
+  push:
+    tags: ['fork-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  verify:
+    name: Verify the tag and run the checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The checkout can turn an annotated tag into a plain reference; fetch the tag object itself.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if ! [[ "$TAG" =~ ^fork-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+            echo "::error::The tag must look like fork-vX.Y.Z-N, for example fork-v0.42.1-1."
+            exit 1
+          fi
+          if [ "$(git cat-file -t "refs/tags/$TAG")" != "tag" ]; then
+            echo "::error::The tag must be annotated (git tag -a)."
+            exit 1
+          fi
+          commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+          if ! git merge-base --is-ancestor "$commit" origin/develop; then
+            echo "::error::The tagged commit is not on develop. Release from develop."
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Releasing $TAG at $commit"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify tools
+        env:
+          ACTUAL_SERVER_URL: http://localhost:5006
+          ACTUAL_PASSWORD: dummy-password-for-tests
+          ACTUAL_BUDGET_SYNC_ID: 00000000-0000-0000-0000-000000000000
+        run: npm run verify-tools
+
+      - name: Adapter tests
+        env:
+          ACTUAL_SERVER_URL: http://localhost:5006
+          ACTUAL_PASSWORD: dummy-password-for-tests
+          ACTUAL_BUDGET_SYNC_ID: 00000000-0000-0000-0000-000000000000
+        run: npm run test:adapter
+
+      - name: Unit tests
+        env:
+          ACTUAL_SERVER_URL: http://localhost:5006
+          ACTUAL_PASSWORD: dummy-password-for-tests
+          ACTUAL_BUDGET_SYNC_ID: 00000000-0000-0000-0000-000000000000
+        run: npm run test:unit-js
+
+      - name: Typecheck the E2E tests
+        run: npm run typecheck:e2e
+
+      - name: Dead code check
+        run: npm run knip
+
+      - name: Tool count
+        run: npm run tool-count
+
+      - name: Docs check
+        env:
+          ACTUAL_SERVER_URL: http://localhost:5006
+          ACTUAL_PASSWORD: dummy-password-for-tests
+          ACTUAL_BUDGET_SYNC_ID: 00000000-0000-0000-0000-000000000000
+        run: npm run docs:check
+
+      - name: Dependency audit
+        run: npm audit --audit-level=moderate
+
+  release:
+    name: Publish the release
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^fork-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          previous=$(git tag --list 'fork-v*' --sort=-creatordate | grep -vx "$TAG" | head -n 1 || true)
+          {
+            echo "Commit: $COMMIT"
+            echo
+            echo "Checks passed on this commit: build, verify-tools, adapter tests, unit tests, E2E typecheck, knip, tool count, docs check, dependency audit (moderate)."
+            echo "Not run here: the Docker E2E suite."
+            echo
+            echo "Deploy on the server: sh deploy-release.sh $TAG"
+            echo
+            if [ -n "$previous" ]; then
+              echo "Changes since $previous:"
+              git log --no-merges --format='- %s (%h)' "$previous..$COMMIT" | head -n 60
+            else
+              echo "First release of the fork. Latest commits:"
+              git log --no-merges --format='- %s (%h)' -n 20 "$COMMIT"
+            fi
+          } > notes.md
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md

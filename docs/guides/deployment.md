@@ -492,6 +492,34 @@ Docker is more forgiving: retag and move `latest`, no deprecation needed.
 
 `verify-published-artifacts` in `ci-cd.yml` reads back npm, Docker Hub and ghcr.io after every tagged release, and the `release` job needs it, so a half-shipped release is not announced. It distinguishes three states: `confirmed_present`, `confirmed_absent` (a definite negative after the full retry budget) and `inconclusive` (we could not ask). Only the second is a genuine missing-artifact incident; both are red, but they are named differently because a network blip and a missing package are different problems.
 
+## ZimaOS release deploys (this fork)
+
+The fork runs two MCP containers on a ZimaOS server (`actual-mcp`, read-only, and `actual-mcp-openbot`, with a short allow-list of writes). Only a published release of the fork can be deployed to them. The files are in `deploy/zimaos/`.
+
+**What a release is.** An annotated git tag named `fork-vX.Y.Z-N`, where `X.Y.Z` is the upstream version the fork is based on and `N` counts releases on it (for example `fork-v0.42.1-1`). It must point at a commit on `develop`. Pushing the tag runs `.github/workflows/fork-release.yml`, which builds the tagged commit and runs verify-tools, the adapter and unit tests, the E2E typecheck, knip, the tool count, the docs check and `npm audit --audit-level=moderate`. Only if all of them pass does it publish a GitHub release whose notes start with a `Commit: <40 hex>` line. The Docker E2E suite is not part of it. This workflow is separate from `ci-cd.yml`: a `fork-v*` tag does not start the upstream npm and Docker publishing.
+
+**Making one.**
+
+```bash
+git checkout develop && git pull
+git tag -a fork-v0.42.1-1 -m "Release fork-v0.42.1-1"
+git push origin fork-v0.42.1-1
+```
+
+Wait for the "Fork release" workflow to finish and the release to appear.
+
+**Deploying it.** On the server:
+
+```bash
+sh /DATA/AppData/actual-mcp/deploy-release.sh fork-v0.42.1-1
+```
+
+The script refuses unless the argument has the tag form, a published release (not a draft or pre-release) exists, the tag is annotated, and the tag points at the commit the release page names (a moved tag is caught). It then clones that tag, builds the image `actual-mcp-server:release-<tag>` labelled with the tag and the commit, installs that release's scripts from `deploy/zimaos/`, restarts both containers on the new image and waits for both to report healthy. If they do not, it puts the previous scripts and containers back.
+
+A start script reads the file `RELEASE` and runs only the image of that release, after checking its labels. `sh deploy-release.sh --status` shows the release in force, its commit, and the image and release label each running container carries. `sh deploy-release.sh --rollback` returns to the release in force before the last deploy; it can only go to a release that was deployed before. `releases.log` in the same folder records each deploy and rollback. The three newest release images are kept.
+
+**Limits.** This stops a branch, a commit or an untested build from being deployed by the normal route. It does not stop someone with root on the server from running another image by hand. The checks run on GitHub, not on the server, and a release whose checks passed is trusted. The GitHub release page is read without a token, so the script needs outbound access to `api.github.com` and `github.com`.
+
 ## Kubernetes
 
 A Kubernetes deployment requires at minimum:
