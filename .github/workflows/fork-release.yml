@@ -102,6 +102,22 @@ jobs:
       - name: Tool count
         run: npm run tool-count
 
+      # Same pinned install as ci-cd.yml: with CI set, the docs check fails without lychee.
+      - name: Install lychee
+        env:
+          LYCHEE_VERSION: v0.24.2
+          LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+        run: |
+          dir="$RUNNER_TEMP/lychee"
+          mkdir -p "$dir"
+          tarball="lychee-x86_64-unknown-linux-gnu.tar.gz"
+          curl -sfL -o "$dir/$tarball" "https://github.com/lycheeverse/lychee/releases/download/lychee-${LYCHEE_VERSION}/$tarball"
+          echo "$LYCHEE_SHA256  $dir/$tarball" | sha256sum -c -
+          tar -xzf "$dir/$tarball" -C "$dir"
+          bin="$(dirname "$(find "$dir" -type f -name lychee | head -1)")"
+          "$bin/lychee" --version
+          echo "$bin" >> "$GITHUB_PATH"
+
       - name: Docs check
         env:
           ACTUAL_SERVER_URL: http://localhost:5006
