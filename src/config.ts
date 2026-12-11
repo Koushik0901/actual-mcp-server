@@ -110,6 +110,17 @@ export const configSchema = z.object({
   // import or bank sync a dump of each reconciled transaction) unless init is told otherwise.
   // Off by default; `=== 'true'` fails safe, since turning it on is what carries the risk.
   ACTUAL_API_VERBOSE: z.string().optional().transform(val => val === 'true'),
+  // Guards for agent writes (src/lib/write-guard.ts). A cap of 0 means no cap. The audit directory
+  // is empty by default, which turns the audit log off.
+  MCP_WRITE_MAX_PER_CALL: z.string().default('0').transform(val => {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : 0;
+  }),
+  MCP_WRITE_MAX_PER_HOUR: z.string().default('0').transform(val => {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, 1000000) : 0;
+  }),
+  MCP_WRITE_AUDIT_DIR: z.string().default('').transform(val => val.trim()),
   MCP_BRIDGE_DATA_DIR: z.string().default('./actual-data'),
   // #332: where actual_budgets_export writes budget zips. A budget export is
   // megabytes of binary, so the tool returns a PATH plus metadata rather than

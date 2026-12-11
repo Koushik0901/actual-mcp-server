@@ -78,6 +78,7 @@ import observability from '../observability.js';
 import { retry, isRetryableError, isRateLimitError } from './retry.js';
 import { withOpTimeout, runAbandonable, assertOperationLive } from './opTimeout.js';
 import { noteBudgetPulled, refreshIfStale } from './read-refresh.js';
+import { enforceWriteCap, pickBefore, recordWriteAudit } from './write-guard.js';
 import { markInitFailure } from './init-failure.js';
 import { MAX_BUDGET_AMOUNT_CENTS } from './budget-limits.js';
 import { incomeSetAmountRefusal, incomeTransferRefusal, isTrackingBudgetMonth } from './actual-adapter/budget-income.js';
@@ -3218,7 +3219,7 @@ export async function updateTransaction(
         // regular transactions, split parents, and split children as flat rows, so
         // the existence + is_parent + amount read is correct for every kind.
         const res = (await rawRunQuery(
-          q('transactions').options({ splits: 'all' }).filter({ id }).select(['id', 'is_parent', 'is_child', 'amount', 'category', 'parent_id', 'account', 'date', 'payee'])
+          q('transactions').options({ splits: 'all' }).filter({ id }).select(['id', 'is_parent', 'is_child', 'amount', 'category', 'parent_id', 'account', 'date', 'payee', 'notes', 'cleared', 'reconciled', 'imported_payee', 'imported_id'])
         )) as { data?: Array<{ id: string; is_parent?: boolean; is_child?: boolean; amount?: number; category?: string | null; parent_id?: string | null; account?: string | null; date?: string | null; payee?: string | null }> };
         return Array.isArray(res?.data) ? res.data : [];
       }, { retries: 2, backoffMs: 200 })
@@ -3290,6 +3291,9 @@ export async function updateTransaction(
       }, newPayee);
     }
 
+    // Agent-write cap (MCP_WRITE_MAX_PER_*): after every refusal above, before anything is created or written.
+    enforceWriteCap(1);
+
     // #489: a converted parent keeps its old category upstream (the update path nulls a parent's
     // category only when `account` is in the diff), while the Actual UI shows a split parent with
     // none. Clear it in the SAME write, and hand its category to every child that names none, so
@@ -3307,6 +3311,7 @@ export async function updateTransaction(
     // #743: resolve payee_name LAST (creating a payee), after every refusal above.
     payload = await resolvePayeeNameInPayload(payload);
     await withConcurrency(() => retry(() => rawUpdateTransaction(id, payload) as Promise<void>, { retries: 0, backoffMs: 200, isRetryable: isRetryableError }));
+    await recordWriteAudit({ op: 'transactions.update', id, before: pickBefore(row as Record<string, unknown>, fields), after: fields as Record<string, unknown> });
     if (!converting) return {};
 
     // #489: verify AFTER the write. Upstream resolves before the conversion lands (see
@@ -3370,6 +3375,8 @@ export async function updateTransactionBatch(
     // Nothing to do for an empty batch. The tool enforces min 1, but the adapter is a
     // public export, so guard here and avoid an empty-$oneof existence query.
     if (updates.length === 0) return { succeeded: [], failed: [] };
+    // Agent-write cap (MCP_WRITE_MAX_PER_*): a batch over the cap is refused whole, before any read or write.
+    enforceWriteCap(updates.length);
     // Pre-flight existence check (#212): ONE query for all ids (not one per item),
     // since the raw API silently no-ops on a missing id and would otherwise report
     // a no-op as success. Missing ids are routed to failed[] without an update call.
@@ -3384,7 +3391,7 @@ export async function updateTransactionBatch(
         // as "not found". Splits themselves stay unsupported in batch (FieldsSchema
         // strips `subtransactions`); this only ensures a split parent's OTHER fields
         // are updatable here.
-        const res = (await rawRunQuery(q('transactions').options({ splits: 'all' }).filter({ id: { $oneof: ids } }).select(['id', 'is_parent', 'is_child', 'amount', 'parent_id', 'account', 'date', 'payee']))) as { data?: Array<{ id: string } & SplitMemberRow & CounterpartRow> };
+        const res = (await rawRunQuery(q('transactions').options({ splits: 'all' }).filter({ id: { $oneof: ids } }).select(['id', 'is_parent', 'is_child', 'amount', 'parent_id', 'account', 'date', 'payee', 'category', 'notes', 'cleared', 'reconciled', 'imported_payee', 'imported_id']))) as { data?: Array<{ id: string } & SplitMemberRow & CounterpartRow> };
         return new Map((Array.isArray(res?.data) ? res.data : []).map((r) => [r.id, r] as const));
       }, { retries: 2, backoffMs: 200 })
     );
@@ -3398,6 +3405,8 @@ export async function updateTransactionBatch(
     const writtenAmounts = new Map<string, number>();
     // #874: account, date and payee already written for an id, so a repeated id is checked on its current values.
     const writtenRows = new Map<string, CounterpartRow>();
+    // Audit log: each id's values as they stand now, so a repeated id logs the value the previous item left.
+    const auditState = new Map<string, Record<string, unknown>>();
     for (const [position, { id, fields, createCounterpart }] of updates.entries()) {
       if (!existing.has(id)) {
         failed.push({ id, error: `Transaction "${id}" not found. Use actual_transactions_get to list transactions.` });
@@ -3440,6 +3449,9 @@ export async function updateTransactionBatch(
         await withConcurrency(() =>
           retry(() => rawUpdateTransaction(id, payload) as Promise<void>, { retries: 0, backoffMs: 200, isRetryable: isRetryableError })
         );
+        const auditBefore = auditState.get(id) ?? (existing.get(id) as unknown as Record<string, unknown>);
+        await recordWriteAudit({ op: 'transactions.update_batch', id, before: pickBefore(auditBefore, fields), after: fields as Record<string, unknown> });
+        auditState.set(id, { ...auditBefore, ...(fields as Record<string, unknown>) });
         const sentAmount = (fields as { amount?: unknown } | null)?.amount;
         if (typeof sentAmount === 'number') writtenAmounts.set(id, sentAmount);
         const sent = payload as { account?: string | null; date?: string | null; payee?: string | null } | null;

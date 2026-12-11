@@ -768,6 +768,10 @@ DEFAULT_CONCURRENCY_LIMIT = 5   // max simultaneous API calls
 
 A session keeps the budget copy it loaded when it opened. Before a read, `withActualApi` pulls changes from the Actual server (`api.sync()`) if the loaded budget has not been pulled in the last 30 seconds (`src/lib/read-refresh.ts`), so a change made in the web app or by an importer shows up within that window. If the pull fails, a warning is logged and the read answers from the local copy.
 
+### Agent Write Guards
+
+Two optional guards sit in the adapter's transaction update path (`src/lib/write-guard.ts`), inside the write queue, so they hold for every caller. `MCP_WRITE_MAX_PER_CALL` and `MCP_WRITE_MAX_PER_HOUR` cap how many transactions one call and the whole process may change; a call over a cap is refused whole with a typed `OutOfRangeRefusal` and nothing is written. `MCP_WRITE_AUDIT_DIR` turns on an append-only log, one JSON line per changed transaction with the values the changed fields held before the write and the fields sent. The log is written after the write and a failure to write it is logged without undoing the write. `scripts/audit-undo.mjs` reads the log and prints the `updates` that put the old values back, for `actual_transactions_update_batch`; it writes nothing itself. Only transaction updates are guarded and logged today; rules, categories and category groups are not. All three variables are off by default.
+
 ---
 
 ## Technology Stack & Dependencies
