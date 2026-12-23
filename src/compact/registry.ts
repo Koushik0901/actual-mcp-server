@@ -1,4 +1,5 @@
 import type { CompactToolSpec } from './types.js';
+import { analyzeHousehold } from './tools/analyze_household.js';
 import { getContext } from './tools/get_context.js';
 import { listBudgetMonths } from './tools/list_budget_months.js';
 import { listEntities } from './tools/list_entities.js';
@@ -20,7 +21,7 @@ import { summarizeTransactions } from './tools/summarize_transactions.js';
  * ticket (#672 onward) by appending one spec here. A compact tool is NOT in IMPLEMENTED_TOOLS
  * or src/tools/index.ts: the legacy registry stays 85 tools.
  */
-export const COMPACT_TOOLS: readonly CompactToolSpec[] = [getContext, listEntities, searchTransactions, summarizeTransactions, listBudgetMonths, runQuery, manageTransactions, manageAccounts, manageCategories, managePayees, manageTags, manageRules, manageSchedules, manageBudgetMonths, manageBudgetFiles];
+export const COMPACT_TOOLS: readonly CompactToolSpec[] = [getContext, listEntities, searchTransactions, summarizeTransactions, listBudgetMonths, runQuery, manageTransactions, manageAccounts, manageCategories, managePayees, manageTags, manageRules, manageSchedules, manageBudgetMonths, manageBudgetFiles, analyzeHousehold];
 
 /**
  * Legacy tools no compact tool wraps, on purpose (#669): the session tools administer the

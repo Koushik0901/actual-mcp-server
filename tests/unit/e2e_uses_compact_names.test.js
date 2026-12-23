@@ -96,6 +96,14 @@ const LEGACY_SMOKE = [
   'actual_transactions_summary_by_category',
   'actual_query_run',
   'actual_server_get_version',
+  'actual_analytics_card_forecast', // fork addition: the legacy analytics row
+  'actual_analytics_net_worth', // fork addition
+  'actual_analytics_household_split', // fork addition
+  'actual_analytics_review_queue', // fork addition
+  'actual_analytics_compare_periods', // fork addition
+  'actual_analytics_cashflow_forecast', // fork addition
+  'actual_analytics_subscription_audit', // fork addition
+  'actual_analytics_reconcile', // fork addition
 ];
 const SESSION_TOOLS = ['actual_session_list', 'actual_session_close'];
 /** Deprecated alias rows: each key must be a key of the alias map. */

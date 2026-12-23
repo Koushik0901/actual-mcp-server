@@ -1,0 +1,76 @@
+name: Fork upstream check
+
+# Weekly: tell the fork's owner when the upstream project has a release or commits the fork does not
+# have yet. It opens one issue (and updates it on later runs) and never changes any branch. Bringing
+# the changes in is a manual rebase of the fork's commits onto upstream's develop, because upstream
+# has rewritten its history before and an ordinary merge would drag the old history back in.
+#
+# It does nothing in the upstream repository itself.
+
+on:
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fork-upstream-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Compare with upstream
+    if: github.repository != 'agigante80/actual-mcp-server'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Compare develop with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/agigante80/actual-mcp-server.git
+          git fetch --quiet --tags upstream develop main
+          behind=$(git rev-list --count HEAD..upstream/develop)
+          base=$(cat VERSION 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)
+          latest=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1 || true)
+          echo "Upstream develop has $behind commit(s) the fork lacks; fork VERSION ${base:-unknown}; newest upstream tag ${latest:-none}."
+          {
+            echo "### Fork upstream check"
+            echo "- Upstream develop commits not in the fork: $behind"
+            echo "- Fork VERSION file: ${base:-unknown}"
+            echo "- Newest upstream release tag: ${latest:-none}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          title="Upstream has changes the fork lacks"
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          newer=0
+          if [ -n "$latest" ] && [ -n "$base" ] && [ "${latest#v}" != "$base" ]; then newer=1; fi
+          if [ "$behind" -eq 0 ] && [ "$newer" -eq 0 ]; then
+            echo "Up to date."
+            if [ -n "$existing" ]; then gh issue close "$existing" --comment "The fork has caught up with upstream."; fi
+            exit 0
+          fi
+          {
+            echo "Checked $(date -u +%Y-%m-%d)."
+            echo
+            echo "- Upstream develop commits not in the fork: $behind"
+            echo "- Fork VERSION file: ${base:-unknown}"
+            echo "- Newest upstream release tag: ${latest:-none}"
+            echo
+            echo "To bring them in, rebase the fork's own commits onto upstream develop (do not merge: upstream has rewritten its history before), run the fork release checks, then tag a new fork release."
+          } > body.md
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

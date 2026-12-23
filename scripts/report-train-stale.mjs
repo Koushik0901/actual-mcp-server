@@ -56,7 +56,7 @@ export const CONFIRM_DELAY_MS = 30000;
 /** Watched scheduled workflows. A LIST, not a hardcoded filename:
  *  api-surface-drift.yml is a second scheduled workflow with identical exposure,
  *  so adding a third later must be a one-line data change. */
-export const WATCHED_WORKFLOWS = ['dependency-update.yml', 'api-surface-drift.yml'];
+export const WATCHED_WORKFLOWS = ['dependency-update.yml', 'api-surface-drift.yml', 'fork-upstream-check.yml'];
 
 /**
  * Classify one watched workflow.

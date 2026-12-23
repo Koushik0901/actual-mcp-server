@@ -1,5 +1,5 @@
 name: Leak guard
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   public-half:
     runs-on: ubuntu-latest

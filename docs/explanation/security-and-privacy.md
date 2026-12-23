@@ -656,6 +656,10 @@ permissions, and uninstalling it (Settings, Applications) revokes all of them at
 
 ### Data at Rest
 
+#### Write audit log
+
+When `MCP_WRITE_AUDIT_DIR` is set, the server appends every transaction update to `writes-YYYY-MM.jsonl` in that folder, with the old and new values of the changed fields (notes, categories, amounts and payee ids are transaction data). Files are created with mode 600 and the folder with 700. Keep the folder on the same private disk as the budget data and include it in backups; it is not rotated or pruned by the server. It records what changed, not who changed it.
+
 #### Budget Data Cache
 
 **Location**: `MCP_BRIDGE_DATA_DIR` (default: `./actual-data`)
