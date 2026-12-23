@@ -45,6 +45,9 @@ jobs:
   update-test-release:
     name: Update • Lint • Test • Release
     runs-on: ubuntu-latest
+    # Fork: this train bumps, merges to main, tags and releases without anyone asking. Releases of
+    # the fork are cut by hand (fork-release.yml), so the train runs only upstream.
+    if: github.repository == 'agigante80/actual-mcp-server'
     # #694: APP_PRIVATE_KEY and OIDC publishing belong to environment `release`,
     # whose deployment policy allows only main and v* tags. Pinned by
     # tests/unit/workflow_secret_environment.test.js.
@@ -649,6 +652,7 @@ jobs:
           node-version: '22'
 
       - name: 📣 Report
+        if: github.repository == 'agigante80/actual-mcp-server'
         env:
           GH_TOKEN: ${{ github.token }}
           TRAIN_OUTCOME: ${{ needs.update-test-release.outputs.train_outcome }}
